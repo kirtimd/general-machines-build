@@ -1,0 +1,11 @@
+# Third-party ASA consolidations: fetched and verified by research/fetch_sources.py, not redistributed
+research/sources/*_asa*.pdf
+research/sources/*_asa*.txt
+
+# Local / OS
+.DS_Store
+.venv/
+__pycache__/
+node_modules/
+.env
+.env.*
