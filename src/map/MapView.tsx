@@ -18,6 +18,7 @@ import { plotFeature } from '../site/zones'
 import type { EngineResult } from '../engine/useEngine'
 import type { Design } from '../engine/designs'
 import { USE_COLORS } from '../ui/DesignsPanel'
+import { USE_LABEL } from '../rules/mix'
 import type { EdgeKind } from '../engine/site'
 import { buildMesh, topOutlines, type Prism } from './mesh'
 
@@ -469,6 +470,23 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" />
       <Legend error={contextError} count={context.length} />
+      {design && design.floors.length > 0 && <FloorKey design={design} />}
+    </div>
+  )
+}
+
+/** Key for the selected design's floor colours: the uses it has, top floor's use first. */
+function FloorKey({ design }: { design: Design }) {
+  const uses = [...new Set([...design.floors].reverse().map((f) => f.use))]
+  return (
+    <div className="pointer-events-none absolute top-3 left-3 rounded-lg bg-white/90 px-3 py-2 text-xs shadow-sm ring-1 ring-slate-200 backdrop-blur">
+      <div className="mb-1 font-medium text-slate-700">Design {design.id} floors</div>
+      {uses.map((u) => (
+        <div key={u} className="flex items-center gap-2 text-slate-600">
+          <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: `rgb(${USE_COLORS[u].join(',')})` }} />
+          {USE_LABEL[u]}
+        </div>
+      ))}
     </div>
   )
 }
