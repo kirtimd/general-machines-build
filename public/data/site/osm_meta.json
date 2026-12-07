@@ -1,0 +1,12 @@
+{
+ "source": "OpenStreetMap via Geofabrik thailand-latest.osm.pbf",
+ "extract_timestamp": "2026-12-06T21:21:20Z",
+ "buildings": 30582,
+ "buildings_with_osm_height": 3581,
+ "heights_from_parts": 49,
+ "roads": 8169,
+ "roads_with_width": 170,
+ "stations": 28,
+ "platforms": 35,
+ "water": 199
+}

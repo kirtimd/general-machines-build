@@ -93,6 +93,12 @@ try {
     await click(pts[0][0], pts[0][1]) // close on first point
     await sleep(1500)
     await shot('02-drawn')
+    const plot = await evaluate(`JSON.stringify(window.__store?.getState().plot ?? null)`)
+    console.log('plot', plot)
+    if (plot && plot !== 'null') writeFileSync(join(outDir, 'plot.json'), plot)
+    await evaluate(`window.__map?.jumpTo({ pitch: 0, bearing: 0 }); 0`)
+    await sleep(1500)
+    await shot('03-top-down')
     const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText`)
     console.log('--- results panel ---\n' + panel)
   }

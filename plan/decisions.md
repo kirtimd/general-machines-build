@@ -66,3 +66,17 @@ Each entry gives the options, the call, why, and what would change it. Same conv
 - The generator also states what it intended: GFA, floors, height, open space.
 - **Any mismatch between the claim and the measurement is a FAIL** (tolerance 0.5 m² / 0.01 m), shown as a "Consistency" row.
 - So a generator bug can never pass silently, and "the floor areas add up" is checked rather than asserted.
+
+## D9. OSM data from the Geofabrik Thailand extract, not Overpass. **Decided** (2026-12-07)
+- **What happened:** on 2026-12-07, all three public Overpass instances failed on Bangkok tiles of every size, down to ~300 m, for about 30 minutes:
+  - overpass-api.de returned 502;
+  - maps.mail.ru returned 504;
+  - private.coffee returned HTML error pages.
+- **Call:** download `thailand-latest.osm.pbf` from Geofabrik (331 MB, MD5 checked) and filter it locally with pyosmium (`pipeline/osm.py`, ~2 min).
+- **Why:** it's the same OSM data, but with one download, no rate limits, and a reproducible extract timestamp, recorded in `public/data/site/osm_meta.json`.
+- **Checked:** the 12 tiles Overpass did return before failing were all valid and complete. On one of them (y10_122), 7,311 of 7,351 buildings match (99.5%). The gap comes from how each run decides "inside the area" (first vertex vs a point inside the footprint), plus edits between the two snapshots.
+- **Also learned:** Overpass can answer 200 with `remark: runtime error`, meaning incomplete data. Mirrors can answer 200 with an HTML page. Neither may be cached as data.
+
+## D1 note: MapLibre pinned to 5.24.1 (2026-12-07)
+- deck.gl 9.4's interleaved mode (`@deck.gl/mapbox`) reads `map.transform`, which MapLibre 6 removed. Every frame threw `Cannot read properties of undefined (reading 'height')`.
+- 5.24.1 is the newest 5.x release. Revisit when deck.gl supports MapLibre 6.
