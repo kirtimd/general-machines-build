@@ -7,6 +7,7 @@ import { EdgesPanel, edgeLetter } from './ui/EdgesPanel'
 import { RulesPanel } from './ui/RulesPanel'
 import { DesignsPanel, useDesignChecks } from './ui/DesignsPanel'
 import type { EngineResult } from './engine/useEngine'
+import type { Regime } from './engine/envelope'
 import type { ZoneInfo } from './engine/checklist'
 import { Section, Segmented } from './ui/ui'
 
@@ -142,6 +143,13 @@ export default function App() {
   const hotelAsResidential = useStore((s) => s.hotelAsResidential)
   const setHotelAsResidential = useStore((s) => s.setHotelAsResidential)
   const engine = useEngine()
+  const selectDesign = useStore((s) => s.selectDesign)
+  // Switching the class on the left also selects a design of that class on the right (and the reverse, in selectDesign).
+  const chooseRegime = (r: Regime) => {
+    const d = engine?.designs.find((x) => x.regime === r)
+    if (d) selectDesign(d.id, r)
+    else setRegime(r)
+  }
   const view = useStore((s) => s.view)
   const selectedDesign = useStore((s) => s.selectedDesign)
   const { result: zone } = useZone()
@@ -194,16 +202,21 @@ export default function App() {
                   value={regime}
                   options={[
                     { id: 'mid', label: 'Mid-rise < 23 m' },
-                    { id: 'high', label: 'High-rise' },
+                    { id: 'high', label: highGate?.ok ? 'High-rise' : 'High-rise ⊘' },
                   ]}
-                  onChange={setRegime}
+                  onChange={chooseRegime}
                 />
+                {highGate && !highGate.ok && (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                    <span className="font-semibold">High-rise blocked.</span> {highGate.reason}
+                  </div>
+                )}
                 <p className="text-xs text-slate-500">
                   {regime === 'mid'
                     ? 'Under 23 m and 10,000 m²: smaller setbacks, but the height and floor area are capped.'
                     : highGate?.ok
                       ? 'MR 33 applies: 6 m from every edge, and the road plane sets the height.'
-                      : `Blocked: ${highGate?.reason}`}
+                      : 'No high-rise envelope or design until the access rule is met.'}
                 </p>
               </Section>
               <Section title="Edges">
@@ -213,7 +226,7 @@ export default function App() {
           )}
         </aside>
         <main className="relative min-w-0 flex-1">
-          <MapView onReady={onReady} engine={supported ? engine : null} design={supported && view === 'designs' ? (engine?.designs.find((d) => d.id === selectedDesign) ?? engine?.designs[0] ?? null) : null} />
+          <MapView onReady={onReady} engine={supported ? engine : null} design={supported && view === 'designs' ? (engine?.designs.find((d) => d.id === selectedDesign && d.regime === regime) ?? null) : null} />
         </main>
         <aside className="w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-5">
           <Section title="Site">
