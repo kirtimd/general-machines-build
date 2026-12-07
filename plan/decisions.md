@@ -33,6 +33,24 @@ Each entry gives the options, the call, why, and what would change it. Same conv
   - In the UI, a Google height of ≥ 99 m is labelled "≥ 100 m (capped)".
 - Thailand coverage is still unconfirmed. The catalogue says "South-East Asia", with no country list. The export script checks it first, as step 1 of the time box.
 
+**Result (2026-12-07):**
+- Bangkok is covered: 1 tile for 2023, and the Asok maximum is 99.0 m, which is the clip.
+- Of 30,582 buildings:
+  - 85.9% get their height from Google;
+  - 11.7% from OSM: height tag, storeys × 3.2 m, or building parts;
+  - 2.4% are estimated: Google < 2.5 m or no pixels.
+- **Accuracy vs OSM, where both exist** (`pipeline/validate_gee.py`, n = 1,500; `public/data/site/gee_validation.json`):
+
+| OSM height | n | median \|error\| | p90 \|error\| | within one storey (3.2 m) |
+|---|---|---|---|---|
+| < 15 m | 914 | 2.0 m | 6.4 m | 66% |
+| < 100 m | 1,419 | 3.0 m | 11.3 m | 51% |
+| ≥ 100 m | 81 | 35 m | 76 m | 0% (clipped at 100 m) |
+
+- So Google is fine as context below 100 m, and towers above 100 m read low.
+- The OSM "truth" is mostly storeys × 3.2 m, so part of this error is OSM's.
+- A footprint's p90 never reached 99 m, so no building is labelled "capped". Tall towers with no OSM height just read low; the D3 caveat holds.
+
 ## D4. Geometry engine: per-edge setbacks via polygon offsetting, in local metres. **Decided** (2026-12-07)
 - All geometry is computed in a local metric frame centred on the plot. The projection is equirectangular; its error over a few hundred metres is negligible.
 - Rendering uses deck.gl `METER_OFFSETS` around the same origin, so geometry is never converted back to lon/lat.
