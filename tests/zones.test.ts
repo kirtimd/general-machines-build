@@ -40,3 +40,14 @@ describe('lookupZone', () => {
     expect(r.supported).toBe(false)
   })
 })
+
+describe('pasted coordinates', () => {
+  it('reads lat,lng or lng,lat lines and closes rings', async () => {
+    const { parseCoords } = await import('../src/site/coords')
+    const a = parseCoords('13.7424, 100.5705\n13.7430 100.5705\n100.5712, 13.7430\n13.7424,100.5705')
+    expect(a).toEqual([[100.5705, 13.7424], [100.5705, 13.743], [100.5712, 13.743]])
+    expect(parseCoords('{"type":"Polygon","coordinates":[[[100.57,13.74],[100.571,13.74],[100.571,13.741],[100.57,13.74]]]}')).toHaveLength(3)
+    expect(typeof parseCoords('1, 2\n3, 4\n5, 6')).toBe('string') // ambiguous: not Bangkok degrees
+    expect(typeof parseCoords('13.74, 100.57')).toBe('string') // too few corners
+  })
+})

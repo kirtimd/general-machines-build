@@ -50,6 +50,12 @@ function ringFromFeature(coords: number[][][]): LngLat[] {
   return ring
 }
 
+/** Room around a framed plot, scaled to the map's size (a phone gets much less than a laptop). */
+function framePadding(map: maplibregl.Map) {
+  const { clientWidth: w, clientHeight: h } = map.getContainer()
+  return { top: Math.round(h * 0.3), bottom: Math.round(h * 0.12), left: Math.round(w * 0.15), right: Math.round(w * 0.15) }
+}
+
 export interface MapHandle {
   startDrawing: () => void
   clearPlot: () => void
@@ -318,7 +324,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
               [Math.min(...lngs), Math.min(...lats)],
               [Math.max(...lngs), Math.max(...lats)],
             ],
-            { padding: { top: 260, bottom: 120, left: 160, right: 160 }, pitch: 55, bearing: -20, maxZoom: 18.2, duration: 900 },
+            { padding: framePadding(map), pitch: 55, bearing: -20, maxZoom: 18.2, duration: 900 },
           )
         },
       })
@@ -596,7 +602,7 @@ function Legend({ error, count }: { error: string | null; count: number }) {
     ['Cut by the plot boundary: check', `rgb(${CUT_COLOR.slice(0, 3).join(',')})`],
   ]
   return (
-    <div className="pointer-events-none absolute bottom-8 left-3 rounded-lg bg-white/90 px-3 py-2 text-xs shadow-sm ring-1 ring-slate-200 backdrop-blur">
+    <div className="pointer-events-none absolute bottom-8 left-3 hidden rounded-lg bg-white/90 px-3 py-2 text-xs shadow-sm ring-1 ring-slate-200 backdrop-blur sm:block">
       <div className="mb-1 font-medium text-slate-700">Building height source</div>
       {rows.map(([label, c]) => (
         <div key={label} className="flex items-center gap-2 text-slate-600">

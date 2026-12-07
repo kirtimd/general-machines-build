@@ -11,7 +11,7 @@ const outDir = process.argv[3] ?? join(tmpdir(), 'browser-check')
 mkdirSync(outDir, { recursive: true })
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const port = 9333
-const W = 1440, H = 900
+const W = Number(process.env.W ?? 1440), H = Number(process.env.H ?? 900)
 
 const chrome = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'chrome-'))}`,

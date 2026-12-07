@@ -229,8 +229,8 @@ export default function App() {
         </div>
         {import.meta.env.DEV && engine && <span className="text-[11px] tabular-nums text-slate-400">engine {engine.ms.toFixed(1)} ms</span>}
       </header>
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-80 shrink-0 space-y-6 overflow-y-auto border-r border-slate-200 bg-white p-5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <aside className="order-2 w-full shrink-0 space-y-6 border-b border-slate-200 bg-white p-5 lg:order-none lg:w-80 lg:overflow-y-auto lg:border-r lg:border-b-0">
           <Section title="Plot">
             <div className="flex gap-2">
               <button
@@ -307,10 +307,17 @@ export default function App() {
             </>
           )}
         </aside>
-        <main className="relative min-w-0 flex-1">
+        <main className="relative order-1 h-[58vh] min-w-0 shrink-0 lg:order-none lg:h-auto lg:flex-1">
+          {!plot && !drawing && (
+            <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
+              <div className="rounded-xl bg-white/95 px-4 py-2.5 text-center text-sm text-slate-700 shadow-md ring-1 ring-slate-200">
+                Pick a <span className="font-medium">demo plot</span> on the left, or <span className="font-medium">draw a plot</span> inside the amber ย.10 zone.
+              </div>
+            </div>
+          )}
           <MapView onReady={onReady} engine={supported ? engine : null} design={supported && view === 'designs' ? (engine?.designs.find((d) => d.id === selectedDesign && d.regime === regime) ?? null) : null} />
         </main>
-        <aside className="w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-5">
+        <aside className="order-3 w-full shrink-0 space-y-5 bg-white p-5 lg:order-none lg:w-96 lg:overflow-y-auto lg:border-l lg:border-slate-200">
           <Section title="Site">
             <ZonePanel />
           </Section>
