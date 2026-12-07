@@ -16,6 +16,8 @@ import { useStore, type LngLat, type PlotBuildings } from '../state/store'
 import { buildingsNear, HEIGHT_SOURCES, type Building } from '../site/buildings'
 import { plotFeature } from '../site/zones'
 import type { EngineResult } from '../engine/useEngine'
+import type { Design } from '../engine/designs'
+import { USE_COLORS } from '../ui/DesignsPanel'
 import type { EdgeKind } from '../engine/site'
 import { buildMesh, topOutlines, type Prism } from './mesh'
 
@@ -106,7 +108,7 @@ const GHOST_FILL: [number, number, number, number] = [148, 163, 184, 35]
 const GHOST_LINE: [number, number, number, number] = [100, 116, 139, 140]
 const CUT_COLOR: [number, number, number, number] = [225, 29, 72, 235]
 
-export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void; engine: EngineResult | null }) {
+export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) => void; engine: EngineResult | null; design?: Design | null }) {
   const container = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<MapboxOverlay | null>(null)
   const setPlot = useStore((s) => s.setPlot)
@@ -325,6 +327,16 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
     return { mesh: buildMesh(prisms, t), outlines: topOutlines([groundRing, ...outlinePrisms], t), labels, origin: engine.site.frame.origin }
   }, [engine, regime])
 
+  // The selected design: one solid slab per floor, coloured by use, with a thin gap so the floors read.
+  const designMesh = useMemo(() => {
+    if (!engine || !design || !design.floors.length) return null
+    const prisms: Prism[] = design.floors.map((f) => {
+      const [r, g, b] = USE_COLORS[f.use]
+      return { region: f.region, z0: f.z0, z1: Math.max(f.z0 + 0.3, f.z1 - 0.35), color: [r / 255, g / 255, b / 255, 1], noBottom: f.level > 1 }
+    })
+    return { mesh: buildMesh(prisms, engine.site.frame.toDeck), origin: engine.site.frame.origin }
+  }, [engine, design])
+
   useEffect(() => {
     const layers = [
       new SolidPolygonLayer<Building>({
@@ -401,7 +413,7 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
           data: [{ position: [0, 0, 0] }],
           mesh: envelopeMesh.mesh,
           getPosition: (d: { position: [number, number, number] }) => d.position,
-          getColor: [...ENVELOPE_COLOR[regime], 46],
+          getColor: [...ENVELOPE_COLOR[regime], designMesh ? 22 : 46],
           material: { ambient: 0.6, diffuse: 0.5, shininess: 0, specularColor: [0, 0, 0] },
           parameters: { depthWriteEnabled: false },
           pickable: false,
@@ -411,7 +423,7 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
           ...common,
           data: envelopeMesh.outlines,
           getPath: (d) => d,
-          getColor: [...ENVELOPE_COLOR[regime], 170],
+          getColor: [...ENVELOPE_COLOR[regime], designMesh ? 90 : 170],
           widthUnits: 'pixels',
           getWidth: 1.2,
         }) as unknown as PathLayer<EdgeDatum>,
@@ -435,8 +447,23 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
         }) as unknown as PathLayer<EdgeDatum>,
       )
     }
+    if (designMesh) {
+      layers.push(
+        new SimpleMeshLayer({
+          id: 'design-floors',
+          coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+          coordinateOrigin: [designMesh.origin[0], designMesh.origin[1], 0] as [number, number, number],
+          data: [{ position: [0, 0, 0] }],
+          mesh: designMesh.mesh,
+          getPosition: (d: { position: [number, number, number] }) => d.position,
+          getColor: [255, 255, 255, 255],
+          material: { ambient: 0.55, diffuse: 0.6, shininess: 16, specularColor: [30, 30, 30] },
+          pickable: false,
+        }) as unknown as PathLayer<EdgeDatum>,
+      )
+    }
     overlayRef.current?.setProps({ layers })
-  }, [context, classes, classKey, ghosts, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
+  }, [context, classes, classKey, ghosts, designMesh, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
 
   return (
     <div className="relative h-full w-full">

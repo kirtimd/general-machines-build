@@ -39,7 +39,9 @@ export function Section({ title, children, right }: { title: string; children: R
   )
 }
 
-export function Cites({ cites }: { cites: Cite[] }) {
+export function Cites({ cites: all }: { cites: Cite[] }) {
+  // Rules often share a source: show each citation once.
+  const cites = all.filter((c, i) => all.findIndex((d) => citeText(d) === citeText(c)) === i)
   return (
     <span className="text-[11px] leading-tight text-slate-400">
       {cites.map((c, i) => (

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { buildSite, type EdgeSpec } from '../src/engine/site'
+import { computeEnvelope } from '../src/engine/envelope'
+import { computeBudget } from '../src/engine/budget'
+import { generateDesigns, type Design } from '../src/engine/designs'
+import { checklist, designPasses } from '../src/engine/checklist'
+import { metresPerDegree } from '../src/geo/local'
+import type { BuildingType, LngLat } from '../src/state/store'
+
+const LAT0 = 13.7424
+const LNG0 = 100.5705
+const [KX, KY] = metresPerDegree(LAT0)
+const ring = (pts: [number, number][]): LngLat[] => pts.map(([x, y]) => [LNG0 + x / KX, LAT0 + y / KY])
+const zone = { zone: 'ย.10', nearBoundary: false, boundaryDistanceM: 300 }
+
+function run(pts: [number, number][], edges: EdgeSpec[], buildingType: BuildingType = 'condo') {
+  const site = buildSite(ring(pts), edges, { buildingType, stationDistanceM: null, stationApprox: false, hotelAsResidential: false })
+  const envelopes = { mid: computeEnvelope(site, 'mid'), high: computeEnvelope(site, 'high') }
+  const budgets = { mid: computeBudget(site, 'mid'), high: computeBudget(site, 'high') }
+  const designs = generateDesigns({ site, envelopes, budgets })
+  const checks = designs.map((d) => checklist(site, d, budgets[d.regime], zone))
+  return { site, designs, checks, budgets }
+}
+
+const P = (n: number): EdgeSpec[] => Array.from({ length: n }, () => ({ kind: 'private', width: 0 }))
+const withRoad = (n: number, i: number, w: number): EdgeSpec[] => P(n).map((e, j) => (j === i ? { kind: 'road', width: w } : e))
+
+const summary = (d: Design) =>
+  `${d.id}: ${d.floors.length} floors, ${d.claims.height.toFixed(1)} m, GFA ${Math.round(d.claims.gfa)} (${Object.entries(d.claims.byUse)
+    .map(([u, a]) => `${u} ${Math.round(a!)}`)
+    .join(', ')}), coverage ${Math.round(d.claims.coverage)}`
+
+const CASES: { name: string; pts: [number, number][]; edges: EdgeSpec[] }[] = [
+  { name: '40 × 40, 12 m road', pts: [[0, 0], [40, 0], [40, 40], [0, 40]], edges: withRoad(4, 0, 12) },
+  { name: '45 × 70, 12 m road', pts: [[0, 0], [45, 0], [45, 70], [0, 70]], edges: withRoad(4, 0, 12) },
+  { name: '20 × 80 narrow, 8 m soi (high-rise blocked)', pts: [[0, 0], [20, 0], [20, 80], [0, 80]], edges: withRoad(4, 0, 8) },
+  { name: '80 × 60, 30 m road (big)', pts: [[0, 0], [80, 0], [80, 60], [0, 60]], edges: withRoad(4, 0, 30) },
+  {
+    name: 'L-shape, two roads',
+    pts: [[0, 0], [60, 0], [60, 30], [30, 30], [30, 60], [0, 60]],
+    edges: [{ kind: 'road', width: 16 }, ...P(4), { kind: 'road', width: 10 }],
+  },
+  { name: 'irregular pentagon, 12 m road', pts: [[0, 0], [55, -5], [62, 38], [25, 58], [-6, 30]], edges: withRoad(5, 0, 12) },
+]
+
+describe('designs pass their own checklists', () => {
+  for (const type of ['condo', 'office', 'hotel'] as BuildingType[]) {
+    for (const c of CASES) {
+      it(`${type}: ${c.name}`, () => {
+        const { designs, checks } = run(c.pts, c.edges, type)
+        expect(designs.length).toBeGreaterThanOrEqual(2)
+        designs.forEach((d, i) => {
+          const fails = checks[i].filter((x) => x.status === 'fail')
+          if (fails.length || !d.floors.length) console.log(type, c.name, summary(d), fails.map((f) => `${f.n} ${f.rule}: ${f.actual}`))
+          expect(d.floors.length, `${d.id} has floors`).toBeGreaterThan(0)
+          expect(designPasses(checks[i]), `${d.id} passes`).toBe(true)
+        })
+      })
+    }
+  }
+})
+
+describe('the checklist catches a generator that lies (D8)', () => {
+  it('a claimed GFA that differs from the floors fails consistency', () => {
+    const { site, designs, budgets } = run(CASES[1].pts, CASES[1].edges)
+    const d = designs[0]
+    const liar: Design = { ...d, claims: { ...d.claims, gfa: d.claims.gfa + 100 } }
+    const items = checklist(site, liar, budgets[d.regime], zone)
+    expect(items.find((i) => i.rule.startsWith('Consistency'))!.status).toBe('fail')
+    expect(items.find((i) => i.rule === 'Floor areas add up')!.status).toBe('fail')
+  })
+
+  it('a floor pushed past the setback fails the setback item', () => {
+    const { site, designs, budgets } = run(CASES[1].pts, CASES[1].edges)
+    const d = designs[1] // B, high-rise: 6 m
+    const f = d.floors[0]
+    const moved = { ...f, region: f.region.map((p) => ({ outer: p.outer.map(([x, y]) => [x, y - 5] as [number, number]), holes: p.holes })) }
+    const bad: Design = { ...d, floors: [moved, ...d.floors.slice(1)] }
+    const items = checklist(site, bad, budgets[d.regime], zone)
+    expect(items.find((i) => i.rule.startsWith('Setbacks'))!.status).toBe('fail')
+  })
+})

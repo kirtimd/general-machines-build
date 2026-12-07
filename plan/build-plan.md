@@ -182,7 +182,7 @@ Each phase ends with a commit and a Vercel deploy, so the live link always works
 - Envelope mesh (`map/mesh.ts`, earcut), regime toggle, and the rules panel with citations and "approx" badges.
 - **Done:** dragging a vertex or changing W reshapes the envelope within one frame; each rule shows its citation.
 
-### Phase 3: Designs + checklist
+### Phase 3: Designs + checklist (done 21:30; 18 plot × type cases pass in tests)
 - `designs.ts`:
   - A, mid-rise block: coverage-limited footprint by inward-offset binary search; floors stacked to < 23 m or the budget.
   - B, podium + tower: max inscribed rectangle on a 1 m raster, pushed away from the road.

@@ -71,6 +71,8 @@ try {
       m.error ? rej(new Error(m.error.message)) : res(m.result)
     } else if (m.method === 'Runtime.consoleAPICalled') {
       logs.push(`[${m.params.type}] ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`)
+    } else if (m.method === 'Page.frameNavigated' && !m.params.frame.parentId) {
+      logs.push(`[navigated] ${m.params.frame.url}`)
     } else if (m.method === 'Runtime.exceptionThrown') {
       logs.push(`[exception] ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`)
     }
@@ -83,16 +85,26 @@ try {
   await shot('01-loaded')
 
   // Click "Draw plot", then a quadrilateral in the middle of the map area.
-  const btn = await evaluate(`(() => { const b=[...document.querySelectorAll('button')].find(b=>/Draw plot/.test(b.textContent)); if(!b) return null; const r=b.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] })()`)
+  // Wait until the map is ready (the Draw button is disabled until then).
+  for (let i = 0; i < 40; i++) {
+    if (await evaluate(`!![...document.querySelectorAll('button')].find(b=>/Draw plot/.test(b.textContent) && !b.disabled)`)) break
+    await sleep(500)
+  }
+  const btn = await evaluate(`(() => { const b=[...document.querySelectorAll('button')].find(b=>/Draw plot/.test(b.textContent)); if(!b) return null; const r=b.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2, b.disabled] })()`)
   console.log('draw button at', btn)
   if (btn) {
     await evaluate(`window.__map?.jumpTo({ zoom: 17.8 }); 0`)
     await sleep(2500)
     await click(btn[0], btn[1])
     await sleep(300)
-    const pts = [[640, 420], [760, 400], [790, 520], [650, 540]]
-    for (const [x, y] of pts) await click(x, y)
-    await click(pts[0][0], pts[0][1]) // close on first point
+    if (process.env.PLOT_JSON) {
+      // Skip the clicks: set a known plot through the dev-only store handle.
+      await evaluate(`window.__store.getState().setPlot(${process.env.PLOT_JSON}); 0`)
+    } else {
+      const pts = [[640, 420], [760, 400], [790, 520], [650, 540]]
+      for (const [x, y] of pts) await click(x, y)
+      await click(pts[0][0], pts[0][1]) // close on first point
+    }
     await sleep(1500)
     await shot('02-drawn')
     const plot = await evaluate(`JSON.stringify(window.__store?.getState().plot ?? null)`)
@@ -102,6 +114,12 @@ try {
     await evaluate(`window.__store?.getState().setEdge(1, { kind: 'road', width: 12 }); 0`)
     await sleep(1500)
     await shot('03-road')
+    // Design B (podium + tower), then the checklist text.
+    await evaluate(`[...document.querySelectorAll('button')].find((b) => /Podium/.test(b.textContent))?.click(); 0`)
+    await sleep(1500)
+    await shot('03b-design-B')
+    const designs = await evaluate(`document.querySelectorAll('aside')[1]?.innerText.slice(0, 3000)`)
+    console.log('--- designs panel ---\n' + designs)
     await evaluate(`window.__map?.jumpTo({ pitch: 0, bearing: 0 }); 0`)
     await sleep(1500)
     await shot('04-top-down')

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MapView, type MapHandle } from './map/MapView'
 import { useStore, type BuildingType } from './state/store'
 import { loadZones, lookupZone, plotAreaM2, SUPPORTED_ZONE, type ZoneResult } from './site/zones'
 import { useEngine } from './engine/useEngine'
 import { EdgesPanel, edgeLetter } from './ui/EdgesPanel'
 import { RulesPanel } from './ui/RulesPanel'
+import { DesignsPanel, useDesignChecks } from './ui/DesignsPanel'
+import type { EngineResult } from './engine/useEngine'
+import type { ZoneInfo } from './engine/checklist'
 import { Section, Segmented } from './ui/ui'
 
 const TYPES: { id: BuildingType; label: string }[] = [
@@ -93,6 +96,40 @@ function ZonePanel() {
   )
 }
 
+function Outputs({ engine, zone }: { engine: EngineResult; zone: ZoneResult }) {
+  const view = useStore((s) => s.view)
+  const setView = useStore((s) => s.setView)
+  const selected = useStore((s) => s.selectedDesign)
+  const selectDesign = useStore((s) => s.selectDesign)
+  const info = useMemo<ZoneInfo>(() => ({ zone: zone.zone ?? null, nearBoundary: !!zone.nearBoundary, boundaryDistanceM: zone.boundaryDistanceM ?? null }), [zone])
+  const checks = useDesignChecks(engine, info)
+  // Keep the selection valid: designs change with the inputs (A2 replaces B and C when high-rise is blocked).
+  useEffect(() => {
+    if (!engine.designs.some((d) => d.id === selected)) selectDesign(engine.designs[0].id, engine.designs[0].regime)
+  }, [engine, selected, selectDesign])
+  return (
+    <>
+      <Segmented
+        value={view}
+        options={[
+          { id: 'designs', label: `Designs (${engine.designs.length})` },
+          { id: 'rules', label: 'Rules' },
+        ]}
+        onChange={setView}
+      />
+      {view === 'designs' ? (
+        <Section title="Designs that fit">
+          <DesignsPanel engine={engine} checks={checks} />
+        </Section>
+      ) : (
+        <Section title="Rules that apply">
+          <RulesPanel engine={engine} />
+        </Section>
+      )}
+    </>
+  )
+}
+
 export default function App() {
   const [map, setMap] = useState<MapHandle | null>(null)
   const onReady = useCallback((h: MapHandle) => setMap(h), [])
@@ -105,6 +142,8 @@ export default function App() {
   const hotelAsResidential = useStore((s) => s.hotelAsResidential)
   const setHotelAsResidential = useStore((s) => s.setHotelAsResidential)
   const engine = useEngine()
+  const view = useStore((s) => s.view)
+  const selectedDesign = useStore((s) => s.selectedDesign)
   const { result: zone } = useZone()
   const supported = zone?.status === 'inside' && zone.supported
   const highGate = engine?.envelopes.high.gate
@@ -174,17 +213,13 @@ export default function App() {
           )}
         </aside>
         <main className="relative min-w-0 flex-1">
-          <MapView onReady={onReady} engine={supported ? engine : null} />
+          <MapView onReady={onReady} engine={supported ? engine : null} design={supported && view === 'designs' ? (engine?.designs.find((d) => d.id === selectedDesign) ?? engine?.designs[0] ?? null) : null} />
         </main>
         <aside className="w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-5">
           <Section title="Site">
             <ZonePanel />
           </Section>
-          {engine && supported && (
-            <Section title="Rules that apply">
-              <RulesPanel engine={engine} />
-            </Section>
-          )}
+          {engine && supported && zone && <Outputs engine={engine} zone={zone} />}
         </aside>
       </div>
     </div>

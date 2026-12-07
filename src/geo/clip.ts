@@ -1,8 +1,11 @@
 /**
- * Polygon booleans and offsets via Clipper2 (integer coordinates: metres × 1000 = millimetres).
+ * Polygon booleans and offsets via clipper-lib (Clipper 6.4.2; integer coordinates: metres × 1000 = millimetres).
  * A Region is a list of polygons, each an outer ring (CCW) with holes (CW), in local metres.
+ *
+ * Not clipper2-js (used until phase 3): its 1.2.4 port returned malformed rings from InflatePaths on closed
+ * polygons, and dropped area from unions of near-coincident rings. tests/clip.test.ts pins both cases.
  */
-import { Clipper, EndType, FillRule, JoinType, Path64, Paths64, Point64, PointInPolygonResult } from 'clipper2-js'
+import ClipperLib from 'clipper-lib'
 import { signedArea, type Pt } from './local'
 
 export interface Poly {
@@ -12,15 +15,16 @@ export interface Poly {
 export type Region = Poly[]
 
 const S = 1000 // mm
+/** Arc tolerance for round joins and caps: 5 mm. */
+const ARC_TOL = 5
 
-function toPath(ring: Pt[]): Path64 {
-  const p = new Path64()
-  for (const [x, y] of ring) p.push(new Point64(Math.round(x * S), Math.round(y * S)))
-  return p
-}
+type CPath = ClipperLib.IntPoint[]
 
-function toPaths(region: Region): Paths64 {
-  const out = new Paths64()
+const toPath = (ring: Pt[]): CPath => ring.map(([x, y]) => ({ X: Math.round(x * S), Y: Math.round(y * S) }))
+const fromPath = (p: CPath): Pt[] => p.map((q) => [q.X / S, q.Y / S] as Pt)
+
+function toPaths(region: Region): CPath[] {
+  const out: CPath[] = []
   for (const poly of region) {
     out.push(toPath(poly.outer))
     for (const h of poly.holes) out.push(toPath(h))
@@ -28,30 +32,26 @@ function toPaths(region: Region): Paths64 {
   return out
 }
 
-function ringFromPath(p: Path64): Pt[] {
-  return p.map((q) => [q.x / S, q.y / S] as Pt)
+/** PolyTree → Region, with outers CCW and holes CW (y up). */
+function fromTree(tree: ClipperLib.PolyTree): Region {
+  const ex = ClipperLib.JS.PolyTreeToExPolygons(tree) as { outer: CPath; holes: CPath[] }[]
+  const out: Region = []
+  for (const e of ex) {
+    if (e.outer.length < 3) continue
+    const outer = fromPath(e.outer)
+    const holes = e.holes.filter((h) => h.length >= 3).map(fromPath)
+    out.push({ outer: signedArea(outer) < 0 ? outer.reverse() : outer, holes: holes.map((h) => (signedArea(h) > 0 ? h.reverse() : h)) })
+  }
+  return out
 }
 
-/** Group Clipper output (outers positive, holes negative) back into polygons. */
-function fromPaths(paths: Paths64): Region {
-  const outers: { ring: Pt[]; path: Path64; holes: Pt[][] }[] = []
-  const holes: Path64[] = []
-  for (const p of paths) {
-    if (p.length < 3) continue
-    if (Clipper.area(p) > 0) outers.push({ ring: ringFromPath(p), path: p, holes: [] })
-    else holes.push(p)
-  }
-  for (const h of holes) {
-    // A hole belongs to the smallest outer that contains its first vertex.
-    let best: (typeof outers)[number] | null = null
-    for (const o of outers) {
-      if (Clipper.pointInPolygon(new Point64(h[0].x, h[0].y), o.path) !== PointInPolygonResult.IsOutside) {
-        if (!best || Math.abs(Clipper.area(o.path)) < Math.abs(Clipper.area(best.path))) best = o
-      }
-    }
-    best?.holes.push(ringFromPath(h))
-  }
-  return outers.map((o) => ({ outer: o.ring, holes: o.holes }))
+function boolean(type: ClipperLib.ClipType, subj: CPath[], clip: CPath[]): Region {
+  const c = new ClipperLib.Clipper()
+  c.AddPaths(subj, ClipperLib.PolyType.ptSubject, true)
+  if (clip.length) c.AddPaths(clip, ClipperLib.PolyType.ptClip, true)
+  const tree = new ClipperLib.PolyTree()
+  c.Execute(type, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
+  return fromTree(tree)
 }
 
 export function fromRing(ring: Pt[]): Region {
@@ -60,28 +60,38 @@ export function fromRing(ring: Pt[]): Region {
 }
 
 export function union(...regions: Region[]): Region {
-  const all = new Paths64()
-  for (const r of regions) for (const p of toPaths(r)) all.push(p)
+  const all = regions.flatMap(toPaths)
   if (all.length === 0) return []
-  return fromPaths(Clipper.Union(all, undefined, FillRule.NonZero))
+  return boolean(ClipperLib.ClipType.ctUnion, all, [])
 }
 
 export function difference(a: Region, b: Region): Region {
   if (a.length === 0) return []
   if (b.length === 0) return a
-  return fromPaths(Clipper.Difference(toPaths(a), toPaths(b), FillRule.NonZero))
+  return boolean(ClipperLib.ClipType.ctDifference, toPaths(a), toPaths(b))
 }
 
 export function intersect(a: Region, b: Region): Region {
   if (a.length === 0 || b.length === 0) return []
-  return fromPaths(Clipper.Intersect(toPaths(a), toPaths(b), FillRule.NonZero))
+  return boolean(ClipperLib.ClipType.ctIntersection, toPaths(a), toPaths(b))
 }
 
-/** Offset a closed region by d metres (negative shrinks), mitred corners. */
+function inflate(paths: CPath[], delta: number, join: ClipperLib.JoinType, end: ClipperLib.EndType): Region {
+  const o = new ClipperLib.ClipperOffset(4, ARC_TOL)
+  o.AddPaths(paths, join, end)
+  const tree = new ClipperLib.PolyTree()
+  o.Execute(tree, delta * S)
+  return fromTree(tree)
+}
+
+/**
+ * Offset a closed region by d metres: d > 0 grows it (every point within d), d < 0 shrinks it (every point at
+ * least |d| from the boundary). Round joins: a Euclidean buffer (arcs within 5 mm).
+ */
 export function offset(region: Region, d: number): Region {
   if (region.length === 0) return []
   if (d === 0) return region
-  return fromPaths(Clipper.InflatePaths(toPaths(region), d * S, JoinType.Miter, EndType.Polygon, 4))
+  return inflate(toPaths(region), d, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon)
 }
 
 /**
@@ -91,12 +101,12 @@ export function offset(region: Region, d: number): Region {
  */
 export function segmentBand(a: Pt, b: Pt, r: number, ends: 'round' | 'square'): Region {
   if (r <= 0) return []
-  const path = new Paths64()
-  path.push(toPath([a, b]))
-  // For open paths clipper2-js treats delta as the full band width (measured: delta 5 → ±2.5),
-  // so pass 2r to get r on each side. tests/envelope.test.ts pins this.
-  const out = Clipper.InflatePaths(path, 2 * r * S, ends === 'round' ? JoinType.Round : JoinType.Miter, ends === 'round' ? EndType.Round : EndType.Square)
-  return fromPaths(out)
+  return inflate(
+    [toPath([a, b])],
+    r,
+    ends === 'round' ? ClipperLib.JoinType.jtRound : ClipperLib.JoinType.jtMiter,
+    ends === 'round' ? ClipperLib.EndType.etOpenRound : ClipperLib.EndType.etOpenSquare,
+  )
 }
 
 export function ringArea(ring: Pt[]): number {
@@ -115,4 +125,19 @@ export function area(region: Region): number {
 /** Drop slivers below minArea m² (numerical noise from offsetting). */
 export function clean(region: Region, minArea = 0.25): Region {
   return region.filter((p) => ringArea(p.outer) >= minArea)
+}
+
+function inRing(p: Pt, ring: Pt[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** Point in region (even-odd within each polygon: inside the outer and outside every hole). */
+export function pointInRegion(p: Pt, region: Region): boolean {
+  return region.some((poly) => inRing(p, poly.outer) && !poly.holes.some((h) => inRing(p, h)))
 }

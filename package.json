@@ -16,7 +16,7 @@
     "@deck.gl/mapbox": "^9.4.2",
     "@deck.gl/mesh-layers": "^9.4.2",
     "@turf/turf": "^7.5.1",
-    "clipper2-js": "^1.2.4",
+    "clipper-lib": "6.4.2",
     "earcut": "^3.2.4",
     "maplibre-gl": "5.24.1",
     "react": "^19.3.1",
@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/clipper-lib": "6.4.0",
     "@types/earcut": "^3.0.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

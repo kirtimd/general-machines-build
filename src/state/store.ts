@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { EdgeSpec } from '../engine/site'
 import type { Regime } from '../engine/envelope'
+import type { DesignId } from '../engine/designs'
 
 /** [lng, lat] */
 export type LngLat = [number, number]
@@ -31,6 +32,12 @@ export interface AppState {
   /** Existing buildings against the plot: mostly on it (to be replaced), or cut by its boundary (a check). */
   plotBuildings: PlotBuildings
   setPlotBuildings: (b: PlotBuildings) => void
+  /** Right panel: the rules, or the designs with their checklists. */
+  view: 'rules' | 'designs'
+  setView: (v: 'rules' | 'designs') => void
+  selectedDesign: DesignId
+  /** Selecting a design also shows its class's envelope. */
+  selectDesign: (id: DesignId, regime: Regime) => void
   setPlot: (plot: LngLat[] | null) => void
   setEdge: (i: number, patch: Partial<EdgeSpec>) => void
   selectEdge: (i: number | null) => void
@@ -80,7 +87,7 @@ export const useStore = create<AppState>((set) => ({
   edges: [],
   selectedEdge: null,
   buildingType: 'condo',
-  regime: 'high',
+  regime: 'mid',
   hotelAsResidential: false,
   drawing: false,
   setPlot: (plot) =>
@@ -97,6 +104,10 @@ export const useStore = create<AppState>((set) => ({
   setDrawing: (drawing) => set({ drawing }),
   plotBuildings: NO_PLOT_BUILDINGS,
   setPlotBuildings: (plotBuildings) => set({ plotBuildings }),
+  view: 'designs',
+  setView: (view) => set({ view }),
+  selectedDesign: 'A',
+  selectDesign: (selectedDesign, regime) => set({ selectedDesign, regime }),
 }))
 
 // Dev-only handle for scripts/browser-check.mjs.

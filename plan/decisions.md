@@ -98,3 +98,14 @@ Each entry gives the options, the call, why, and what would change it. Same conv
 ## D1 note: MapLibre pinned to 5.24.1 (2026-12-07)
 - deck.gl 9.4's interleaved mode (`@deck.gl/mapbox`) reads `map.transform`, which MapLibre 6 removed. Every frame threw `Cannot read properties of undefined (reading 'height')`.
 - 5.24.1 is the newest 5.x release. Revisit when deck.gl supports MapLibre 6.
+
+## D10. Geometry library: clipper-lib (Clipper 6.4.2), not clipper2-js. **Decided** (2026-12-07)
+- **What happened:** the phase 3 checklist (D8) failed designs that were in fact fine. Tracing it found two bugs in clipper2-js 1.2.4:
+  - `InflatePaths` on closed polygons returns malformed rings: a 10 × 10 square grown by 2 comes back as a skewed hexagon;
+  - a union of near-coincident rings drops area: a pentagon plus three near-identical rectangles inside it came back 9% smaller.
+- **Options:**
+  - **Work around clipper2-js** (offset built from bands, a guard on unions): tried; still left a 5% planted-area mismatch.
+  - **polyclip-ts** (turf's robust boolean engine): correct, but the test suite went from ~1 s to over 5 minutes.
+  - **clipper-lib**, the long-established JS port of Clipper 6.4.2 (chosen): right on every failing case, ~15 µs per union, and its open-path offset delta is per side, as documented.
+- **Checked:** the phase 2 envelope tests (exact worked examples and fast path vs reference) pass unchanged on the new library. The two bugs are pinned in `tests/clip.test.ts`.
+- **Lesson:** D8 paid off at once. Both bugs would have shipped as silently wrong numbers if the checklist trusted the generator.

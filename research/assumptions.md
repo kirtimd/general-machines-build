@@ -100,3 +100,13 @@ This is needed for the "> 80 rooms" gate. The efficiency (0.65) and average room
 - **Why:** the research did not find the Bangkok parking ratio (`bangkok-rules.md` §4 ⚠️). The tool needs a number to size the podium.
 - **In the tool:** labelled "assumed, not sourced" wherever parking appears.
 - **Revisit if:** MR 7 (2517) / MR 41 (2537) are read directly.
+
+### A13. The height plane is applied from every road edge, not only the nearest road. **Decided** (2026-12-07)
+- **Call:** a corner plot gets the plane of each road it faces. This is stricter than A8's "nearest road" wherever the nearest road is the wider one.
+- **Why:** "nearest" changes from point to point across the plot, which splits the plot into Voronoi-like zones. Applying every plane is simple, never over-permits, and costs height only on corner plots with very different road widths.
+- **Revisit if:** corner plots matter to the client. MR 55 cl. 46 (corner relaxation) would then also need reading.
+
+### A14. Planted ground lies outside the MR 33 fire road; condo units use the A11 ratio. **Decided** (2026-12-07)
+- **Planted:** for a high-rise, the 6 m fire road around the building (MR 33 cl. 3) is taken as paved. So the permeable, planted area is the plot minus the building and a 6 m ring around it. For a mid-rise, it is all the open land (driveways are not modelled).
+- **Units:** condo units for the EIA flag = residential GFA × 0.65 ÷ 35 m², the same placeholder as hotel rooms.
+- **In the tool:** both are stated in the checklist rows that use them.
