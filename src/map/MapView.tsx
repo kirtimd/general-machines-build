@@ -19,7 +19,7 @@ import type { EngineResult } from '../engine/useEngine'
 import type { Design } from '../engine/designs'
 import { USE_COLORS } from '../ui/DesignsPanel'
 import { USE_LABEL } from '../rules/mix'
-import type { EdgeKind } from '../engine/site'
+import type { EdgeKind, EdgeSpec } from '../engine/site'
 import { buildMesh, topOutlines, type Prism } from './mesh'
 
 export const EDGE_COLORS: Record<EdgeKind, [number, number, number]> = {
@@ -53,6 +53,8 @@ function ringFromFeature(coords: number[][][]): LngLat[] {
 export interface MapHandle {
   startDrawing: () => void
   clearPlot: () => void
+  /** Load a plot (a preset): replaces any plot, sets its edges, and frames the camera on it. */
+  loadPlot: (ring: LngLat[], edges?: EdgeSpec[]) => void
 }
 
 const bboxCache = new WeakMap<Building, number[]>()
@@ -113,6 +115,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
   const container = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<MapboxOverlay | null>(null)
   const setPlot = useStore((s) => s.setPlot)
+  const newPlot = useStore((s) => s.newPlot)
   const setDrawing = useStore((s) => s.setDrawing)
   const plot = useStore((s) => s.plot)
   const edges = useStore((s) => s.edges)
@@ -224,7 +227,9 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       draw.setMode('select')
       const d = draw
 
+      const exists = (id: string | number) => d.getSnapshot().some((x) => x.id === id)
       const syncFromStore = (id: string | number) => {
+        if (!exists(id)) return // removed (cleared, or replaced by a preset)
         const f = d.getSnapshotFeature(id)
         if (f && f.geometry.type === 'Polygon') setPlot(ringFromFeature(f.geometry.coordinates as number[][][]))
       }
@@ -237,6 +242,9 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
           d.setMode('select')
           d.selectFeature(id)
           setDrawing(false)
+          const f = d.getSnapshotFeature(id)
+          if (f && f.geometry.type === 'Polygon') newPlot(ringFromFeature(f.geometry.coordinates as number[][][]))
+          return
         }
         syncFromStore(id)
       })
@@ -249,7 +257,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       d.on('deselect', () => {
         // Keep the plot selectable for editing: re-select it on deselect.
         const f = d.getSnapshot()[0]
-        if (f?.id !== undefined && d.getMode() === 'select') setTimeout(() => d.selectFeature(f.id!), 0)
+        if (f?.id !== undefined && d.getMode() === 'select') setTimeout(() => exists(f.id!) && d.selectFeature(f.id!), 0)
       })
 
       onReady?.({
@@ -265,6 +273,28 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
           setPlot(null)
           setDrawing(false)
         },
+        loadPlot: (ring, edges) => {
+          d.clear()
+          d.setMode('select')
+          setDrawing(false)
+          const id = crypto.randomUUID()
+          const res = d.addFeatures([
+            { id, type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } },
+          ])
+          if (res[0] && !res[0].valid) console.warn('preset plot rejected by terra-draw', res[0].reason)
+          d.selectFeature(id)
+          newPlot(ring, edges)
+          // Frame the plot: fit it with room for the building above it.
+          const lngs = ring.map((p) => p[0])
+          const lats = ring.map((p) => p[1])
+          map.fitBounds(
+            [
+              [Math.min(...lngs), Math.min(...lats)],
+              [Math.max(...lngs), Math.max(...lats)],
+            ],
+            { padding: { top: 260, bottom: 120, left: 160, right: 160 }, pitch: 55, bearing: -20, maxZoom: 18.2, duration: 900 },
+          )
+        },
       })
     })
 
@@ -273,7 +303,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       overlayRef.current = null
       map.remove()
     }
-  }, [onReady, setPlot, setDrawing])
+  }, [onReady, setPlot, newPlot, setDrawing])
 
   const classes = useMemo(() => classifyBuildings(context, plot), [context, plot])
   // deck.gl compares updateTriggers shallowly, and a Set has no enumerable keys: use a string key.

@@ -110,6 +110,8 @@ try {
     const plot = await evaluate(`JSON.stringify(window.__store?.getState().plot ?? null)`)
     console.log('plot', plot)
     if (plot && plot !== 'null') writeFileSync(join(outDir, 'plot.json'), plot)
+    await sleep(1500)
+    console.log('edges after drawing (OSM road detection):', await evaluate(`JSON.stringify(window.__store?.getState().edges)`))
     // Mark edge B as a 12 m road (dev-only store handle) and look at the envelope.
     await evaluate(`window.__store?.getState().setEdge(1, { kind: 'road', width: 12 }); 0`)
     await sleep(1500)
@@ -145,6 +147,20 @@ try {
     await shot('05-cut')
     const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText.slice(0, 1500)`)
     console.log('--- results panel ---\n' + panel)
+  }
+  // Each demo plot: load it, let the camera settle, screenshot, and report the design tabs.
+  const presetNames = await evaluate(`JSON.stringify([...document.querySelectorAll('button[data-preset]')].map((b) => b.textContent))`)
+  for (const [i, name] of JSON.parse(presetNames ?? '[]').entries()) {
+    await evaluate(`[...document.querySelectorAll('button[data-preset]')].find((b) => b.textContent === ${JSON.stringify(name)})?.click(); 0`)
+    await sleep(2500)
+    await shot(`06-preset-${i}`)
+    const tabs = await evaluate(`[...document.querySelectorAll('aside')[1].querySelectorAll('button')].map((b) => b.innerText.replace(/\\n/g, ' ')).join(' | ')`)
+    const station = await evaluate(`JSON.stringify(window.__store?.getState().station)`)
+    // Road detection on the same ring, as if drawn: a new plot with default edges.
+    await evaluate(`(() => { const s = window.__store.getState(); s.newPlot(s.plot.map((p) => [...p])); return 0 })()`)
+    await sleep(1500)
+    console.log(`  detected: ${await evaluate(`JSON.stringify(window.__store.getState().edges.map((e) => e.kind === 'road' ? e.width + ' m ' + e.roadName : e.kind))`)}`)
+    console.log(`preset ${name}: ${tabs} · station ${station}`)
   }
 } catch (e) {
   console.error('check failed:', e)

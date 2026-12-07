@@ -19,9 +19,10 @@ export function compute(
   edges: ReturnType<typeof useStore.getState>['edges'],
   buildingType: ReturnType<typeof useStore.getState>['buildingType'],
   hotelAsResidential: boolean,
+  station: { distanceM: number; approx: boolean } | null = null,
 ): EngineResult {
   const t0 = performance.now()
-  const site = buildSite(plot, edges, { buildingType, stationDistanceM: null, stationApprox: false, hotelAsResidential })
+  const site = buildSite(plot, edges, { buildingType, stationDistanceM: station?.distanceM ?? null, stationApprox: station?.approx ?? false, hotelAsResidential })
   const envelopes = { mid: computeEnvelope(site, 'mid'), high: computeEnvelope(site, 'high') }
   const budgets = { mid: computeBudget(site, 'mid'), high: computeBudget(site, 'high') }
   const designs = generateDesigns({ site, envelopes, budgets })
@@ -33,13 +34,14 @@ export function useEngine(): EngineResult | null {
   const edges = useStore((s) => s.edges)
   const buildingType = useStore((s) => s.buildingType)
   const hotelAsResidential = useStore((s) => s.hotelAsResidential)
+  const station = useStore((s) => s.station)
   return useMemo(() => {
     if (!plot || plot.length < 3 || edges.length !== plot.length) return null
     try {
-      return compute(plot, edges, buildingType, hotelAsResidential)
+      return compute(plot, edges, buildingType, hotelAsResidential, station)
     } catch (e) {
       console.error('engine failed', e)
       return null
     }
-  }, [plot, edges, buildingType, hotelAsResidential])
+  }, [plot, edges, buildingType, hotelAsResidential, station])
 }

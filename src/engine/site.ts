@@ -10,6 +10,10 @@ export interface EdgeSpec {
   width: number
   /** True when the width is an OSM/class default rather than user-entered (A6). */
   widthApprox?: boolean
+  /** OSM name of the road, when the edge was detected from OSM. */
+  roadName?: string
+  /** Set once the user edits the edge: auto-detection never overwrites it. */
+  touched?: boolean
 }
 
 export interface SiteOptions {

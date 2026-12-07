@@ -145,9 +145,11 @@ export function checklist(site: Site, design: Design, budget: Budget, zone: Zone
   add({
     rule: 'Use permitted; road / station gates',
     required: `${USE_LABEL[MAIN_USE[site.buildingType]]} allowed in ${ZONE.code}; gates by size`,
-    actual: gateFails.length ? gateFails.join('; ') : `Met (ROW ${row} m${gateNotes.length ? '; ' + gateNotes.join(', ') : ''})`,
+    actual: gateFails.length
+      ? gateFails.join('; ')
+      : `Met (${nearStation ? `${Math.round(site.stationDistanceM ?? 0)} m from a station` : `ROW ${row} m`}${gateNotes.length ? '; ' + gateNotes.join(', ') : ''})`,
     status: gateFails.length ? 'fail' : 'pass',
-    approx: [roadApprox, hotel > 0 ? 'Rooms from A11 placeholders' : undefined].filter(Boolean).join('; ') || undefined,
+    approx: [roadApprox, hotel > 0 ? 'Rooms from A11 placeholders' : undefined, nearStation && site.stationApprox ? 'Station distance to the station point (A10)' : undefined].filter(Boolean).join('; ') || undefined,
     cites: [GATES.hotelRooms.cite, GATES.office.cite, GATES.retailMid.cite, STATION_RADIUS.cite, ROOM.cite],
   })
 

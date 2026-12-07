@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { EdgeSpec } from '../engine/site'
 import type { Regime } from '../engine/envelope'
 import type { DesignId } from '../engine/designs'
+import type { StationInfo } from '../site/roads'
 
 /** [lng, lat] */
 export type LngLat = [number, number]
@@ -30,6 +31,14 @@ export interface AppState {
   /** True while the user is drawing a new plot. */
   drawing: boolean
   /** Existing buildings against the plot: mostly on it (to be replaced), or cut by its boundary (a check). */
+  /** Bumped when a new plot is drawn or loaded (not on edits): triggers road detection. */
+  plotVersion: number
+  /** A new plot: drawn, or loaded from a preset with its edges. */
+  newPlot: (plot: LngLat[], edges?: EdgeSpec[]) => void
+  /** Apply detected road edges, only to edges still at the default and only if the plot is still that version. */
+  applyDetectedRoads: (version: number, specs: (EdgeSpec | null)[]) => void
+  station: StationInfo | null
+  setStation: (s: StationInfo | null) => void
   plotBuildings: PlotBuildings
   setPlotBuildings: (b: PlotBuildings) => void
   /** Right panel: the rules, or the designs with their checklists. */
@@ -96,12 +105,34 @@ export const useStore = create<AppState>((set) => ({
       edges: plot ? remapEdges(s.plot, s.edges, plot) : [],
       selectedEdge: plot && s.selectedEdge !== null && s.selectedEdge < plot.length ? s.selectedEdge : null,
     })),
-  setEdge: (i, patch) => set((s) => ({ edges: s.edges.map((e, j) => (j === i ? { ...e, ...patch, widthApprox: patch.width !== undefined ? false : e.widthApprox } : e)) })),
+  setEdge: (i, patch) =>
+    set((s) => ({
+      edges: s.edges.map((e, j) =>
+        j === i
+          ? { ...e, ...patch, touched: true, widthApprox: patch.width !== undefined ? false : e.widthApprox, roadName: patch.kind && patch.kind !== 'road' ? undefined : e.roadName }
+          : e,
+      ),
+    })),
   selectEdge: (selectedEdge) => set({ selectedEdge }),
   setBuildingType: (buildingType) => set({ buildingType }),
   setRegime: (regime) => set({ regime }),
   setHotelAsResidential: (hotelAsResidential) => set({ hotelAsResidential }),
   setDrawing: (drawing) => set({ drawing }),
+  plotVersion: 0,
+  newPlot: (plot, edges) =>
+    set((s) => ({
+      plot,
+      edges: edges ?? plot.map(() => ({ ...DEFAULT_EDGE })),
+      selectedEdge: null,
+      plotVersion: s.plotVersion + 1,
+    })),
+  applyDetectedRoads: (version, specs) =>
+    set((s) => {
+      if (version !== s.plotVersion || !s.plot || specs.length !== s.edges.length) return {}
+      return { edges: s.edges.map((e, i) => (specs[i] && e.kind === 'private' && !e.touched ? specs[i]! : e)) }
+    }),
+  station: null,
+  setStation: (station) => set({ station }),
   plotBuildings: NO_PLOT_BUILDINGS,
   setPlotBuildings: (plotBuildings) => set({ plotBuildings }),
   view: 'designs',

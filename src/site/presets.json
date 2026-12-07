@@ -1,0 +1,94 @@
+[
+ {
+  "id": "square-soi",
+  "name": "Square plot on a soi",
+  "blurb": "About 45 \u00d7 45 m on a road of ~12 m: the height plane steps the tower back from the road.",
+  "ring": [
+   [
+    100.5644095,
+    13.7382864
+   ],
+   [
+    100.5648218,
+    13.7382311
+   ],
+   [
+    100.5648783,
+    13.7386343
+   ],
+   [
+    100.564466,
+    13.7386896
+   ]
+  ]
+ },
+ {
+  "id": "narrow-deep",
+  "name": "Narrow, deep plot",
+  "blurb": "20 \u00d7 80 m on a soi under 10 m: high-rise is blocked (MR 33 cl. 2), so the designs are mid-rise.",
+  "ring": [
+   [
+    100.5749986,
+    13.7440878
+   ],
+   [
+    100.5749804,
+    13.7439078
+   ],
+   [
+    100.5742442,
+    13.7439789
+   ],
+   [
+    100.5742624,
+    13.7441589
+   ]
+  ]
+ },
+ {
+  "id": "big-plot",
+  "name": "Large plot, mid-width road",
+  "blurb": "About 70 \u00d7 70 m on a road under 18 m: the 30,000 m\u00b2 cap (MR 33 cl. 2) binds before FAR 8.",
+  "ring": [
+   [
+    100.5664181,
+    13.7384684
+   ],
+   [
+    100.566524,
+    13.739093
+   ],
+   [
+    100.5658854,
+    13.7391965
+   ],
+   [
+    100.5657795,
+    13.738572
+   ]
+  ]
+ },
+ {
+  "id": "corner",
+  "name": "Corner plot on two roads",
+  "blurb": "An irregular plot where two roads meet: two road edges, two height planes (A13).",
+  "ring": [
+   [
+    100.5750013,
+    13.7434673
+   ],
+   [
+    100.5754175,
+    13.743462
+   ],
+   [
+    100.575422,
+    13.7437673
+   ],
+   [
+    100.5750502,
+    13.7438259
+   ]
+  ]
+ }
+]

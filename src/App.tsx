@@ -3,6 +3,8 @@ import { MapView, type MapHandle } from './map/MapView'
 import { useStore, type BuildingType } from './state/store'
 import { loadZones, lookupZone, plotAreaM2, SUPPORTED_ZONE, type ZoneResult } from './site/zones'
 import { useEngine } from './engine/useEngine'
+import { PRESETS } from './site/presets'
+import { detectRoadEdges, loadRoads, loadTransit, nearestStation } from './site/roads'
 import { EdgesPanel, edgeLetter } from './ui/EdgesPanel'
 import { RulesPanel } from './ui/RulesPanel'
 import { DesignsPanel, useDesignChecks } from './ui/DesignsPanel'
@@ -18,6 +20,34 @@ const TYPES: { id: BuildingType; label: string }[] = [
 ]
 
 const fmt = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d })
+
+/** On a new plot, mark the edges that face an OSM road (A6); on any plot change, find the nearest station (A10). */
+function useSiteContext() {
+  const plot = useStore((s) => s.plot)
+  const version = useStore((s) => s.plotVersion)
+  const applyDetectedRoads = useStore((s) => s.applyDetectedRoads)
+  const setStation = useStore((s) => s.setStation)
+  useEffect(() => {
+    const p = useStore.getState().plot
+    if (!p || version === 0) return
+    loadRoads()
+      .then((roads) => applyDetectedRoads(version, detectRoadEdges(p, roads)))
+      .catch((e) => console.warn('road detection failed', e))
+  }, [version, applyDetectedRoads])
+  useEffect(() => {
+    if (!plot) {
+      setStation(null)
+      return
+    }
+    let live = true
+    loadTransit()
+      .then((t) => live && setStation(nearestStation(plot, t)))
+      .catch((e) => console.warn('station lookup failed', e))
+    return () => {
+      live = false
+    }
+  }, [plot, setStation])
+}
 
 function useZone(): { result: ZoneResult | null; error: string | null } {
   const plot = useStore((s) => s.plot)
@@ -142,6 +172,7 @@ export default function App() {
   const setRegime = useStore((s) => s.setRegime)
   const hotelAsResidential = useStore((s) => s.hotelAsResidential)
   const setHotelAsResidential = useStore((s) => s.setHotelAsResidential)
+  useSiteContext()
   const engine = useEngine()
   const selectDesign = useStore((s) => s.selectDesign)
   // Switching the class on the left also selects a design of that class on the right (and the reverse, in selectDesign).
@@ -185,6 +216,23 @@ export default function App() {
             <p className="text-xs text-slate-500">
               {drawing ? 'Click each corner; click the first point (or double-click) to close.' : 'Drag corners to edit; drag a midpoint to add a corner.'}
             </p>
+          </Section>
+          <Section title="Demo plots near Asok">
+            <div className="grid grid-cols-2 gap-1.5">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  data-preset={p.id}
+                  title={p.blurb}
+                  disabled={!map}
+                  onClick={() => map?.loadPlot(p.ring)}
+                  className="rounded-lg border border-slate-200 px-2 py-1.5 text-left text-xs text-slate-700 hover:border-blue-400 hover:bg-blue-50/50 disabled:opacity-50"
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400">Drawn along real roads in ย.10; not surveyed parcels. Road widths are estimates.</p>
           </Section>
           <Section title="Building type">
             <Segmented value={buildingType} options={TYPES} onChange={setBuildingType} />

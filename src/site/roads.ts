@@ -1,0 +1,194 @@
+/**
+ * Roads and stations near a plot, from the bundled OSM extract (D9).
+ * - Road edges: a plot edge becomes a road when an OSM centreline runs alongside it (within 20° of parallel,
+ *   overlapping it along its length, and no further than half the road's right-of-way plus 8 m).
+ * - Right-of-way defaults (A6, always marked approximate): OSM `width` is usually the carriageway, so
+ *   ROW = width + 4 m (footpaths); else lanes × 3.25 + 4 m; else a default by road class.
+ * - Station distance (A10): to the nearest mapped platform; to the station node, marked approximate, when the
+ *   nearest station has no platform mapped.
+ */
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson'
+import { cross, distToSegment, dot, len, makeFrame, signedArea, sub, type Pt } from '../geo/local'
+import type { EdgeSpec } from '../engine/site'
+import type { LngLat } from '../state/store'
+
+interface RoadProps {
+  osm: number
+  highway: string
+  name: string | null
+  name_th: string | null
+  width: number | null
+  lanes: number | null
+}
+type Road = Feature<LineString, RoadProps>
+
+interface TransitProps {
+  osm: string
+  kind: 'station' | 'platform'
+  name: string | null
+  network: string | null
+}
+type Transit = Feature<Point | Polygon, TransitProps>
+
+/** Right-of-way by OSM class when nothing better is tagged (m). Placeholders, shown as approximate (A6). */
+export const ROW_BY_CLASS: Record<string, number> = {
+  motorway: 40,
+  trunk: 40,
+  primary: 30,
+  secondary: 20,
+  tertiary: 16,
+  unclassified: 10,
+  residential: 8,
+  motorway_link: 10,
+  trunk_link: 10,
+  primary_link: 10,
+  secondary_link: 10,
+  tertiary_link: 8,
+}
+
+/** Footpaths and verges added to a tagged carriageway width (m). */
+const VERGE = 4
+const MAX_ANGLE_DEG = 20
+const EXTRA_REACH = 8
+
+let roadsP: Promise<Road[]> | null = null
+let transitP: Promise<Transit[]> | null = null
+
+export function loadRoads(): Promise<Road[]> {
+  roadsP ??= fetch('/data/site/roads.geojson')
+    .then((r) => {
+      if (!r.ok) throw new Error(`roads: HTTP ${r.status}`)
+      return r.json() as Promise<FeatureCollection<LineString, RoadProps>>
+    })
+    // Service ways in Bangkok are mostly driveways and parking aisles: never auto-detected as a public road.
+    .then((fc) => fc.features.filter((f) => f.properties.highway in ROW_BY_CLASS))
+  return roadsP
+}
+
+export function loadTransit(): Promise<Transit[]> {
+  transitP ??= fetch('/data/site/transit.geojson').then((r) => {
+    if (!r.ok) throw new Error(`transit: HTTP ${r.status}`)
+    return r.json().then((fc: FeatureCollection<Point | Polygon, TransitProps>) => fc.features)
+  })
+  return transitP
+}
+
+export function rowFor(p: RoadProps): number {
+  if (p.width && p.width > 0) return Math.round(p.width + VERGE)
+  if (p.lanes && p.lanes > 0) return Math.round(p.lanes * 3.25 + VERGE)
+  return ROW_BY_CLASS[p.highway] ?? 8
+}
+
+/** The OSM road each plot edge faces, if any. */
+export function detectRoadEdges(plot: LngLat[], roads: Road[]): (EdgeSpec | null)[] {
+  const frame = makeFrame(plot)
+  const local = plot.map(frame.toLocal)
+  const n = local.length
+  const ccw = signedArea(local) > 0
+  const cosMax = Math.cos((MAX_ANGLE_DEG * Math.PI) / 180)
+  // Only roads near the plot: a bounding box in degrees, 80 m around it.
+  const lngs = plot.map((p) => p[0])
+  const lats = plot.map((p) => p[1])
+  const pad = 0.0008
+  const [w, e, s, nn] = [Math.min(...lngs) - pad, Math.max(...lngs) + pad, Math.min(...lats) - pad, Math.max(...lats) + pad]
+  const near = roads.filter((r) => r.geometry.coordinates.some(([x, y]) => x >= w && x <= e && y >= s && y <= nn))
+  const segs = near.flatMap((r) => {
+    const pts = r.geometry.coordinates.map((c) => frame.toLocal([c[0], c[1]]))
+    return pts.slice(1).map((b, i) => ({ a: pts[i], b, road: r }))
+  })
+  return local.map((a, i) => {
+    const b = local[(i + 1) % n]
+    const d = sub(b, a)
+    const L = len(d)
+    if (L < 3) return null
+    const u: Pt = [d[0] / L, d[1] / L]
+    let best: { dist: number; road: Road } | null = null
+    for (const sg of segs) {
+      const sd = sub(sg.b, sg.a)
+      const sl = len(sd)
+      if (sl < 1) continue
+      if (Math.abs(dot(u, sd)) / sl < cosMax) continue
+      // Overlap along the edge: the segment's projection must cover part of [0, L].
+      const t0 = dot(sub(sg.a, a), u)
+      const t1 = dot(sub(sg.b, a), u)
+      const lo = Math.max(0, Math.min(t0, t1))
+      const hi = Math.min(L, Math.max(t0, t1))
+      if (hi - lo < Math.min(5, L / 3)) continue
+      // Perpendicular distance from the edge's line to the centreline, at the overlap's middle.
+      const mid = (lo + hi) / 2
+      const pa: Pt = [a[0] + u[0] * mid, a[1] + u[1] * mid]
+      const dist = distToSegment(pa, sg.a, sg.b)
+      const reach = rowFor(sg.road.properties) / 2 + EXTRA_REACH
+      if (dist > reach) continue
+      // The road must lie outside the plot: on the right of a → b for a CCW ring, on the left for a CW one.
+      const sideOf = (p: Pt) => cross(u, sub(p, pa))
+      const side = (sideOf(sg.a) + sideOf(sg.b)) / 2
+      if (ccw ? side > 1 : side < -1) continue
+      if (!best || dist < best.dist) best = { dist, road: sg.road }
+    }
+    if (!best) return null
+    const p = best.road.properties
+    return { kind: 'road', width: rowFor(p), widthApprox: true, roadName: p.name ?? p.name_th ?? `unnamed ${p.highway}` }
+  })
+}
+
+export interface StationInfo {
+  distanceM: number
+  name: string
+  approx: boolean
+}
+
+function distPolyToPoly(a: Pt[], b: Pt[]): number {
+  let d = Infinity
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
+    d = Math.min(d, distToSegment(a[i], b[j], b[(j + 1) % b.length]), distToSegment(b[j], a[i], a[(i + 1) % a.length]))
+  }
+  return d
+}
+
+function inside(p: Pt, ring: Pt[]): boolean {
+  let s = 0
+  for (let i = 0; i < ring.length; i++) {
+    const q = ring[(i + 1) % ring.length]
+    s += Math.sign(cross(sub(q, ring[i]), sub(p, ring[i])))
+  }
+  return Math.abs(s) === ring.length
+}
+
+/** Nearest station to the plot (A10): platform edge where mapped; else the station node, approximate. */
+export function nearestStation(plot: LngLat[], transit: Transit[]): StationInfo | null {
+  const frame = makeFrame(plot)
+  const ring = plot.map(frame.toLocal)
+  let plat: StationInfo | null = null
+  let platAt: Pt | null = null
+  let node: StationInfo | null = null
+  for (const f of transit) {
+    const name = f.properties.name ?? 'Unnamed station'
+    if (f.geometry.type === 'Polygon') {
+      const pr = f.geometry.coordinates[0].map((c) => frame.toLocal([c[0], c[1]]))
+      const d = pr.some((p) => inside(p, ring)) ? 0 : distPolyToPoly(ring, pr)
+      if (!plat || d < plat.distanceM) {
+        plat = { distanceM: d, name, approx: false }
+        platAt = pr[0]
+      }
+    } else {
+      const p = frame.toLocal([f.geometry.coordinates[0], f.geometry.coordinates[1]])
+      const d = inside(p, ring) ? 0 : Math.min(...ring.map((a, i) => distToSegment(p, a, ring[(i + 1) % ring.length])))
+      if (!node || d < node.distanceM) node = { distanceM: d, name, approx: true }
+    }
+  }
+  // Platforms are often unnamed in OSM: name them after the nearest station point.
+  if (plat && plat.name === 'Unnamed station') {
+    let bestD = Infinity
+    for (const f of transit) {
+      if (f.geometry.type !== 'Point' || !f.properties.name) continue
+      const d = len(sub(frame.toLocal([f.geometry.coordinates[0], f.geometry.coordinates[1]]), platAt!))
+      if (d < bestD) [bestD, plat.name] = [d, f.properties.name]
+    }
+  }
+  if (!plat) return node
+  if (!node) return plat
+  // A platform is usually ≤ ~150 m from its station node. If a node is much nearer than every mapped platform,
+  // that station's platform is not mapped: use the node, marked approximate.
+  return node.distanceM < plat.distanceM - 150 ? node : plat
+}

@@ -3,7 +3,7 @@ import type { EngineResult } from '../engine/useEngine'
 import type { EdgeKind } from '../engine/site'
 import { edgeSetback, edgeSetbackReason } from '../engine/envelope'
 import { EDGE_COLORS } from '../map/MapView'
-import { fmt } from './ui'
+import { Approx, fmt } from './ui'
 
 const KINDS: { id: EdgeKind; label: string }[] = [
   { id: 'road', label: 'Road' },
@@ -64,6 +64,12 @@ export function EdgesPanel({ engine }: { engine: EngineResult | null }) {
                 ))}
               </select>
             </div>
+            {spec.kind === 'road' && spec.roadName && (
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-600">
+                <span className="truncate">{spec.roadName}</span>
+                {spec.widthApprox && <Approx why="Detected from OSM; right-of-way estimated from the road's tags or class (A6). Check it and type the surveyed width." />}
+              </div>
+            )}
             {(spec.kind === 'road' || spec.kind === 'water') && (
               <label className="mt-1.5 flex items-center gap-2 text-slate-600">
                 <span className="w-24 shrink-0">{spec.kind === 'road' ? 'ROW width' : 'Canal width'}</span>

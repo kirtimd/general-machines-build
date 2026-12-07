@@ -24,6 +24,7 @@ function Row({ label, value, effect, cites, tone, extra }: { label: string; valu
 
 export function RulesPanel({ engine }: { engine: EngineResult }) {
   const regime = useStore((s) => s.regime)
+  const station = useStore((s) => s.station)
   const { site } = engine
   const env = engine.envelopes[regime]
   const budget = engine.budgets[regime]
@@ -114,6 +115,20 @@ export function RulesPanel({ engine }: { engine: EngineResult }) {
       )}
 
       <div className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Use gates in ย.10</div>
+      <Row
+        label="Nearest station"
+        value={station ? `${fmt(station.distanceM)} m` : '—'}
+        effect={
+          station
+            ? `${station.name}${station.approx ? ' (to the station point; platform not mapped)' : ', to the platform edge'}. ${
+                station.distanceM <= STATION_RADIUS.value ? `Within ${STATION_RADIUS.value} m: every road-width gate below is met.` : `Over ${STATION_RADIUS.value} m: the gates need the road widths below.`
+              }`
+            : 'No station data near this plot.'
+        }
+        cites={[STATION_RADIUS.cite, cite('Assumption', 'A10')]}
+        tone={station && station.distanceM <= STATION_RADIUS.value ? 'bind' : undefined}
+        extra={station?.approx ? <Approx why="Distance to the OSM station node; the platform is not mapped (A10)" /> : null}
+      />
       <Row label={`Hotel > ${GATES.hotelRooms.threshold} rooms`} value={`ROW ≥ ${GATES.hotelRooms.minRow} m`} effect={`or ≤ ${STATION_RADIUS.value} m from a station platform`} cites={[GATES.hotelRooms.cite, STATION_RADIUS.cite]} tone={site.buildingType === 'hotel' ? undefined : 'off'} />
       <Row label={`Office > ${fmt(GATES.office.threshold)} m²`} value={`ROW ≥ ${GATES.office.minRow} m`} effect={`or ≤ ${STATION_RADIUS.value} m from a station platform`} cites={[GATES.office.cite]} tone={site.buildingType === 'office' ? undefined : 'off'} />
       <Row label={`Retail ${fmt(GATES.retailMid.threshold)}–${fmt(GATES.retailLarge.threshold)} m² / more`} value={`ROW ≥ ${GATES.retailMid.minRow} / ${GATES.retailLarge.minRow} m`} effect="Retail podiums only; or ≤ 500 m from a station" cites={[GATES.retailMid.cite, GATES.retailLarge.cite]} />

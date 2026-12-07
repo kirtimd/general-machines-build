@@ -6,6 +6,14 @@ import { generateDesigns, type Design } from '../src/engine/designs'
 import { checklist, designPasses } from '../src/engine/checklist'
 import { metresPerDegree } from '../src/geo/local'
 import type { BuildingType, LngLat } from '../src/state/store'
+import { PRESETS } from '../src/site/presets'
+import { detectRoadEdges, ROW_BY_CLASS } from '../src/site/roads'
+import { readFileSync } from 'node:fs'
+
+// The bundled OSM roads, filtered as loadRoads() does.
+const ROADS = JSON.parse(readFileSync(new URL('../public/data/site/roads.geojson', import.meta.url), 'utf8')).features.filter(
+  (f: { properties: { highway: string } }) => f.properties.highway in ROW_BY_CLASS,
+)
 
 const LAT0 = 13.7424
 const LNG0 = 100.5705
@@ -91,5 +99,21 @@ describe('the checklist catches a generator that lies (D8)', () => {
     const bad: Design = { ...d, floors: [moved, ...d.floors.slice(1)] }
     const items = checklist(site, bad, budgets[d.regime], zone)
     expect(items.find((i) => i.rule.startsWith('Setbacks'))!.status).toBe('fail')
+  })
+})
+
+describe('demo plots (build-plan §8): at least 2 designs that pass every item', () => {
+  // Loaded through the same JSON the app bundles.
+  it.each(PRESETS.map((p) => [p.name, p] as const))('%s', (_, p) => {
+    for (const type of ['condo', 'office', 'hotel'] as BuildingType[]) {
+      const edges = detectRoadEdges(p.ring, ROADS).map((e) => e ?? ({ kind: 'private', width: 0 } as EdgeSpec))
+      expect(edges.some((e) => e.kind === 'road'), `${p.id} has a detected road`).toBe(true)
+      const site = buildSite(p.ring, edges, { buildingType: type, stationDistanceM: null, stationApprox: false, hotelAsResidential: false })
+      const envelopes = { mid: computeEnvelope(site, 'mid'), high: computeEnvelope(site, 'high') }
+      const budgets = { mid: computeBudget(site, 'mid'), high: computeBudget(site, 'high') }
+      const designs = generateDesigns({ site, envelopes, budgets })
+      const passing = designs.filter((d) => d.floors.length && designPasses(checklist(site, d, budgets[d.regime], zone)))
+      expect(passing.length, `${p.id} ${type}`).toBeGreaterThanOrEqual(2)
+    }
   })
 })
