@@ -50,7 +50,8 @@ async function shot(name) {
 
 async function click(x, y, clickCount = 1) {
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-    await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount })
+    // buttons: 1 while pressed, as a real mouse reports it (deck.gl's gesture recogniser checks it).
+    await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount })
     await sleep(60)
   }
 }
@@ -161,6 +162,12 @@ try {
     await evaluate(`[...document.querySelectorAll('button[data-preset]')].find((b) => b.textContent === ${JSON.stringify(name)})?.click(); 0`)
     await sleep(2500)
     await shot(`06-preset-${i}`)
+    if (i === 0) {
+      // The "show both" station button frames the plot and its nearest station.
+      await evaluate(`document.querySelector('[data-show-station]')?.click(); 0`)
+      await sleep(1800)
+      await shot('07-station-framed')
+    }
     const tabs = await evaluate(`[...document.querySelectorAll('aside')[1].querySelectorAll('button')].map((b) => b.innerText.replace(/\\n/g, ' ')).join(' | ')`)
     const station = await evaluate(`JSON.stringify(window.__store?.getState().station)`)
     // Road detection on the same ring, as if drawn: a new plot with default edges.

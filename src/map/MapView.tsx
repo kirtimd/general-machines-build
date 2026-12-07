@@ -19,6 +19,10 @@ import type { EngineResult } from '../engine/useEngine'
 import type { Design } from '../engine/designs'
 import { USE_COLORS } from '../ui/DesignsPanel'
 import { USE_LABEL } from '../rules/mix'
+import { loadTransit } from '../site/roads'
+import type { Feature, Point as GeoPoint, Polygon as GeoPolygon } from 'geojson'
+
+type TransitFeature = Feature<GeoPoint | GeoPolygon, { name: string | null; network: string | null }>
 import type { EdgeKind, EdgeSpec } from '../engine/site'
 import { buildMesh, topOutlines, type Prism } from './mesh'
 
@@ -125,6 +129,7 @@ const CUT_COLOR: [number, number, number, number] = [225, 29, 72, 235]
 export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) => void; engine: EngineResult | null; design?: Design | null }) {
   const container = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<MapboxOverlay | null>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
   const setPlot = useStore((s) => s.setPlot)
   const newPlot = useStore((s) => s.newPlot)
   const setDrawing = useStore((s) => s.setDrawing)
@@ -134,6 +139,28 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
   const selectEdge = useStore((s) => s.selectEdge)
   const regime = useStore((s) => s.regime)
   const roadIssuesState = useStore((s) => s.roadIssues)
+  const station = useStore((s) => s.station)
+  const [transit, setTransit] = useState<TransitFeature[]>([])
+  /** Frame the plot and its nearest station together. */
+  const showStation = () => {
+    const m = mapRef.current
+    const st = useStore.getState().station
+    const p = useStore.getState().plot
+    if (!m || !st || !p) return
+    const pts = [...p, st.to]
+    m.fitBounds(
+      [
+        [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1]))],
+        [Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))],
+      ],
+      { padding: framePadding(m), duration: 900 },
+    )
+  }
+  useEffect(() => {
+    loadTransit()
+      .then((t) => setTransit(t as TransitFeature[]))
+      .catch((e) => console.warn('stations unavailable', e))
+  }, [])
   const drawing = useStore((s) => s.drawing)
   const [dragging, setDragging] = useState(false)
   const [context, setContext] = useState<Building[]>([])
@@ -153,6 +180,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       attributionControl: { compact: true },
     })
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+    mapRef.current = map
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map
 
     const overlay = new MapboxOverlay({
@@ -173,6 +201,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
     })
     map.addControl(overlay)
     overlayRef.current = overlay
+    if (import.meta.env.DEV) (window as unknown as { __overlay: MapboxOverlay }).__overlay = overlay
 
     // Load the bundled site chunks around wherever the map is looking (D5).
     let lastKeys = ''
@@ -389,7 +418,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
     // Height labels on the outlines (they mark heights, not floors), at the outline's south-east-most corner.
     // At most ~12 labels: thin them to every 2nd/3rd… outline on tall envelopes; always label the top.
     const marks = outlinePrisms.slice(1)
-    const stride = Math.max(1, Math.ceil(marks.length / 12))
+    const stride = Math.max(1, Math.ceil(marks.length / 6))
     const topZ = marks.length ? marks[marks.length - 1].z1 : 0
     const labels = marks
       .filter((p, i) => i === marks.length - 1 || ((i + 1) % stride === 0 && topZ - p.z1 >= (every * stride) / 2))
@@ -513,16 +542,94 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
           data: envelopeMesh.labels,
           getPosition: (d) => d.position,
           getText: (d) => d.text,
-          getSize: 11,
+          getSize: 9,
           fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-          fontWeight: 600,
-          getColor: [...ENVELOPE_COLOR[regime], 255],
+          fontWeight: 500,
+          getColor: [...ENVELOPE_COLOR[regime], designMesh ? 130 : 170],
           getTextAnchor: 'start',
           getAlignmentBaseline: 'center',
-          getPixelOffset: [6, 0],
+          getPixelOffset: [5, 0],
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
+      )
+    }
+    // Stations: platforms, station points with names, and the measured line from the plot to the nearest one.
+    if (transit.length) {
+      layers.push(
+        new PolygonLayer<TransitFeature>({
+          id: 'platforms',
+          data: transit.filter((f) => f.geometry.type === 'Polygon'),
+          getPolygon: (f) => (f.geometry as GeoPolygon).coordinates as [number, number][][],
+          getFillColor: [124, 58, 237, 120],
+          getLineColor: [124, 58, 237, 255],
+          lineWidthUnits: 'pixels',
+          getLineWidth: 1.5,
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
+        new ScatterplotLayer<TransitFeature>({
+          id: 'stations',
+          data: transit.filter((f) => f.geometry.type === 'Point'),
+          getPosition: (f) => (f.geometry as GeoPoint).coordinates as [number, number],
+          radiusUnits: 'pixels',
+          getRadius: 6,
+          getFillColor: [124, 58, 237, 255],
+          stroked: true,
+          getLineColor: [255, 255, 255, 255],
+          lineWidthUnits: 'pixels',
+          getLineWidth: 2,
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
+        new TextLayer<TransitFeature>({
+          id: 'station-names',
+          data: transit.filter((f) => f.geometry.type === 'Point' && f.properties.name),
+          getPosition: (f) => (f.geometry as GeoPoint).coordinates as [number, number],
+          getText: (f) => `${f.properties.network ? f.properties.network + ' ' : ''}${f.properties.name}`,
+          getSize: 12,
+          fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+          fontWeight: 600,
+          getColor: [91, 33, 182, 255],
+          getPixelOffset: [0, -14],
           background: true,
-          getBackgroundColor: [255, 255, 255, 200],
-          backgroundPadding: [3, 1],
+          getBackgroundColor: [255, 255, 255, 220],
+          backgroundPadding: [4, 2],
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
+      )
+    }
+    if (station && plot) {
+      // Label at the plot end of the line, growing toward the station (often off-screen at plot zoom).
+      const west = station.to[0] < station.from[0]
+      layers.push(
+        new PathLayer<{ path: LngLat[] }>({
+          id: 'station-line',
+          data: [{ path: [station.from, station.to] }],
+          getPath: (d) => d.path,
+          getColor: [124, 58, 237, 220],
+          widthUnits: 'pixels',
+          getWidth: 2,
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
+        new TextLayer<{ p: LngLat; t: string }>({
+          id: 'station-distance',
+          data: [{ p: station.from, t: `${west ? '← ' : ''}${station.name} station · ${Math.round(station.distanceM)} m${station.approx ? ' (approx)' : ''}${west ? '' : ' →'}` }],
+          getPosition: (d) => d.p,
+          getText: (d) => d.t,
+          getSize: 12,
+          fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+          fontWeight: 600,
+          getColor: [255, 255, 255, 255],
+          characterSet: 'auto',
+          getTextAnchor: west ? 'end' : 'start',
+          getPixelOffset: [west ? -10 : 10, 0],
+          background: true,
+          getBackgroundColor: [124, 58, 237, 235],
+          backgroundPadding: [5, 3],
+          pickable: true,
+          // Click: frame the plot and the station together.
+          onClick: () => {
+            showStation()
+            return true
+          },
           parameters: { depthCompare: 'always' },
         }) as unknown as PathLayer<EdgeDatum>,
       )
@@ -563,13 +670,23 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       )
     }
     overlayRef.current?.setProps({ layers })
-  }, [context, classes, classKey, faded, fadedSet, ghosts, designMesh, roadIssuesState, plot, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
+  }, [context, classes, classKey, faded, fadedSet, ghosts, designMesh, transit, station, roadIssuesState, plot, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
 
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" />
       <Legend error={contextError} count={context.length} />
       {design && design.floors.length > 0 && <FloorKey design={design} />}
+      {station && plot && (
+        <button
+          data-show-station
+          onClick={showStation}
+          className="absolute right-3 bottom-10 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white shadow-md hover:bg-violet-700"
+          title="Frame the plot and its nearest station"
+        >
+          {station.name} station · {Math.round(station.distanceM)} m{station.approx ? ' (approx)' : ''} · show both
+        </button>
+      )}
     </div>
   )
 }

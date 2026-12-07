@@ -137,14 +137,33 @@ export interface StationInfo {
   distanceM: number
   name: string
   approx: boolean
+  /** Where the distance is measured: the nearest point of the plot, and of the platform (or station point). */
+  from: LngLat
+  to: LngLat
 }
 
-function distPolyToPoly(a: Pt[], b: Pt[]): number {
-  let d = Infinity
-  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
-    d = Math.min(d, distToSegment(a[i], b[j], b[(j + 1) % b.length]), distToSegment(b[j], a[i], a[(i + 1) % a.length]))
+/** Closest point to p on segment ab. */
+function closestOn(p: Pt, a: Pt, b: Pt): Pt {
+  const ab = sub(b, a)
+  const l2 = dot(ab, ab)
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2))
+  return [a[0] + ab[0] * t, a[1] + ab[1] * t]
+}
+
+/** Closest pair between two rings: distance, the point on a, the point on b. */
+function closestPair(a: Pt[], b: Pt[]): { d: number; p: Pt; q: Pt } {
+  let best = { d: Infinity, p: a[0], q: b[0] }
+  for (let i = 0; i < a.length; i++) {
+    for (let j = 0; j < b.length; j++) {
+      const q = closestOn(a[i], b[j], b[(j + 1) % b.length])
+      const d1 = len(sub(q, a[i]))
+      if (d1 < best.d) best = { d: d1, p: a[i], q }
+      const p = closestOn(b[j], a[i], a[(i + 1) % a.length])
+      const d2 = len(sub(p, b[j]))
+      if (d2 < best.d) best = { d: d2, p, q: b[j] }
+    }
   }
-  return d
+  return best
 }
 
 /** Point in a (possibly concave) ring. */
@@ -161,15 +180,17 @@ export function nearestStation(plot: LngLat[], transit: Transit[]): StationInfo 
     const name = f.properties.name ?? 'Unnamed station'
     if (f.geometry.type === 'Polygon') {
       const pr = f.geometry.coordinates[0].map((c) => frame.toLocal([c[0], c[1]]))
-      const d = pr.some((p) => inside(p, ring)) ? 0 : distPolyToPoly(ring, pr)
+      const cp = closestPair(ring, pr)
+      const d = pr.some((p) => inside(p, ring)) ? 0 : cp.d
       if (!plat || d < plat.distanceM) {
-        plat = { distanceM: d, name, approx: false }
+        plat = { distanceM: d, name, approx: false, from: frame.toLngLat(cp.p), to: frame.toLngLat(cp.q) }
         platAt = pr[0]
       }
     } else {
       const p = frame.toLocal([f.geometry.coordinates[0], f.geometry.coordinates[1]])
-      const d = inside(p, ring) ? 0 : Math.min(...ring.map((a, i) => distToSegment(p, a, ring[(i + 1) % ring.length])))
-      if (!node || d < node.distanceM) node = { distanceM: d, name, approx: true }
+      const cp = closestPair(ring, [p])
+      const d = inside(p, ring) ? 0 : cp.d
+      if (!node || d < node.distanceM) node = { distanceM: d, name, approx: true, from: frame.toLngLat(cp.p), to: [f.geometry.coordinates[0], f.geometry.coordinates[1]] }
     }
   }
   // Platforms are often unnamed in OSM: name them after the nearest station point.
