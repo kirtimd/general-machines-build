@@ -196,7 +196,7 @@ Each phase ends with a commit and a Vercel deploy, so the live link always works
   - floor table: per floor and per use, with the total = GFA.
 - **Done:** every preset shows ≥ 2 designs that pass every item.
 
-### Phase 4: Live + polish
+### Phase 4: Live + polish (done 00:55; engine 5–20 ms per change with designs, so no Web Worker)
 - Automatic road edges from OSM centrelines (within 15 m, within 20° of parallel), with W defaults marked approximate.
 - Station distance to the platform (or the node, marked approximate). Building-type switch. Hotel open space 10%/30% toggle.
 - Pick the 4 demo presets on real Asok parcels (§8).
@@ -229,6 +229,8 @@ Each phase ends with a commit and a Vercel deploy, so the live link always works
 Never cut: any plot shape, the live envelope, 2 designs with checklists, real context, and the floor sums.
 
 ## 8. Demo presets (real Asok parcels, chosen in phase 4, well inside the ย.10 polygon)
+Found by `scripts/find-presets.mjs` in the bundled data (real roads, ≥ 60 m inside ย.10, boundary cuts no building); road edges come from the same OSM detection as a drawn plot. Not surveyed parcels.
+- **Change:** the main roads near Asok (Phetchaburi, Asok Montri, Asok–Din Daeng) bound ย.10 rather than run inside it, so no ย.10 plot fronts a road of 18 m or more here. The four presets are: square on a ~11 m soi, narrow and deep on an 8 m soi, large (4,922 m²) on an 11 m road (the 30,000 m² cap binds), and a corner plot on two sois. Each gets ≥ 2 designs that pass every item, for all three types (tests/designs.test.ts).
 1. A square plot on a soi with a 12 m ROW (the height plane steps the mass back).
 2. A narrow, deep plot of 20 × 80 m (mid-rise wins).
 3. An irregular corner plot on two roads.
