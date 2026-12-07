@@ -9,6 +9,14 @@ export type BuildingType = 'condo' | 'office' | 'hotel'
 
 export const DEFAULT_EDGE: EdgeSpec = { kind: 'private', width: 0 }
 
+export interface PlotBuildings {
+  onPlot: number
+  /** Buildings the plot boundary cuts through, and the edges that cut them. */
+  cut: number
+  cutEdges: number[]
+}
+export const NO_PLOT_BUILDINGS: PlotBuildings = { onPlot: 0, cut: 0, cutEdges: [] }
+
 export interface AppState {
   /** Plot outline as an open ring (first vertex not repeated), WGS84. */
   plot: LngLat[] | null
@@ -20,6 +28,9 @@ export interface AppState {
   hotelAsResidential: boolean
   /** True while the user is drawing a new plot. */
   drawing: boolean
+  /** Existing buildings against the plot: mostly on it (to be replaced), or cut by its boundary (a check). */
+  plotBuildings: PlotBuildings
+  setPlotBuildings: (b: PlotBuildings) => void
   setPlot: (plot: LngLat[] | null) => void
   setEdge: (i: number, patch: Partial<EdgeSpec>) => void
   selectEdge: (i: number | null) => void
@@ -84,6 +95,8 @@ export const useStore = create<AppState>((set) => ({
   setRegime: (regime) => set({ regime }),
   setHotelAsResidential: (hotelAsResidential) => set({ hotelAsResidential }),
   setDrawing: (drawing) => set({ drawing }),
+  plotBuildings: NO_PLOT_BUILDINGS,
+  setPlotBuildings: (plotBuildings) => set({ plotBuildings }),
 }))
 
 // Dev-only handle for scripts/browser-check.mjs.

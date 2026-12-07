@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { PathLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers'
 import { COORDINATE_SYSTEM } from '@deck.gl/core'
-import { bbox as turfBbox, booleanIntersects } from '@turf/turf'
+import { area as turfArea, bbox as turfBbox, booleanIntersects, featureCollection, intersect, lineString } from '@turf/turf'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -12,7 +12,7 @@ import {
   ValidateNotSelfIntersecting,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import { useStore, type LngLat } from '../state/store'
+import { useStore, type LngLat, type PlotBuildings } from '../state/store'
 import { buildingsNear, HEIGHT_SOURCES, type Building } from '../site/buildings'
 import { plotFeature } from '../site/zones'
 import type { EngineResult } from '../engine/useEngine'
@@ -59,19 +59,52 @@ function buildingBbox(b: Building) {
   return bb
 }
 
-/** Buildings standing on the plot: hidden, because the site is assumed cleared for the new building. */
-function buildingsOnPlot(buildings: Building[], plot: LngLat[] | null): Set<string> {
-  const hidden = new Set<string>()
-  if (!plot || plot.length < 3) return hidden
+/** Share of a building's footprint inside the plot at or above which it counts as standing on the plot. */
+const ON_PLOT_SHARE = 0.6
+/** Overlaps below this (m²) are drawing slack or footprint error against a shared wall: ignored. */
+const MIN_OVERLAP_M2 = 1
+
+interface PlotBuildingSets {
+  /** Mostly on the plot: shown as ghosts, to be replaced by the new building. */
+  onPlot: Set<string>
+  /** Cut by the plot boundary: a neighbour's building, or a mis-drawn corner. Shown in red and flagged. */
+  cut: Set<string>
+  cutEdges: number[]
+}
+
+function classifyBuildings(buildings: Building[], plot: LngLat[] | null): PlotBuildingSets {
+  const out: PlotBuildingSets = { onPlot: new Set(), cut: new Set(), cutEdges: [] }
+  if (!plot || plot.length < 3) return out
   const pf = plotFeature(plot)
   const [w, s, e, n] = turfBbox(pf)
+  const edgeLines = plot.map((a, i) => lineString([a, plot[(i + 1) % plot.length]]))
+  const cutEdges = new Set<number>()
   for (const b of buildings) {
     const [bw, bs, be, bn] = buildingBbox(b)
     if (bw > e || be < w || bs > n || bn < s) continue
-    if (booleanIntersects(pf, b)) hidden.add(b.properties.id)
+    if (!booleanIntersects(pf, b)) continue
+    let overlap = 0
+    try {
+      const x = intersect(featureCollection([pf, b]))
+      overlap = x ? turfArea(x) : 0
+    } catch {
+      overlap = MIN_OVERLAP_M2 // invalid footprint geometry: treat as cut rather than hide it
+    }
+    if (overlap < MIN_OVERLAP_M2) continue
+    if (overlap / turfArea(b) >= ON_PLOT_SHARE) {
+      out.onPlot.add(b.properties.id)
+    } else {
+      out.cut.add(b.properties.id)
+      edgeLines.forEach((l, i) => booleanIntersects(l, b) && cutEdges.add(i))
+    }
   }
-  return hidden
+  out.cutEdges = [...cutEdges].sort((a, b) => a - b)
+  return out
 }
+
+const GHOST_FILL: [number, number, number, number] = [148, 163, 184, 35]
+const GHOST_LINE: [number, number, number, number] = [100, 116, 139, 140]
+const CUT_COLOR: [number, number, number, number] = [225, 29, 72, 235]
 
 export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void; engine: EngineResult | null }) {
   const container = useRef<HTMLDivElement>(null)
@@ -85,6 +118,7 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
   const regime = useStore((s) => s.regime)
   const [context, setContext] = useState<Building[]>([])
   const [contextError, setContextError] = useState<string | null>(null)
+  const classesRef = useRef<PlotBuildingSets | null>(null)
 
   useEffect(() => {
     if (!container.current) return
@@ -108,7 +142,13 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
         const b = object as Building | undefined
         if (!b?.properties?.s) return null
         const src = HEIGHT_SOURCES[b.properties.s]
-        return { text: `${b.properties.n ? b.properties.n + '\n' : ''}${b.properties.h.toFixed(0)} m · ${src.label}` }
+        const c = classesRef.current
+        const note = c?.onPlot.has(b.properties.id)
+          ? '\nExisting, on the plot: to be replaced'
+          : c?.cut.has(b.properties.id)
+            ? '\nThe plot boundary cuts through this building: check the corners'
+            : ''
+        return { text: `${b.properties.n ? b.properties.n + '\n' : ''}${b.properties.h.toFixed(0)} m · ${src.label}${note}` }
       },
     })
     map.addControl(overlay)
@@ -232,9 +272,16 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
     }
   }, [onReady, setPlot, setDrawing])
 
-  const hidden = useMemo(() => buildingsOnPlot(context, plot), [context, plot])
+  const classes = useMemo(() => classifyBuildings(context, plot), [context, plot])
   // deck.gl compares updateTriggers shallowly, and a Set has no enumerable keys: use a string key.
-  const hiddenKey = useMemo(() => [...hidden].sort().join(','), [hidden])
+  const classKey = useMemo(() => [...classes.onPlot].sort().join(',') + '|' + [...classes.cut].sort().join(','), [classes])
+  const ghosts = useMemo(() => context.filter((b) => classes.onPlot.has(b.properties.id)), [context, classes])
+  const setPlotBuildings = useStore((s) => s.setPlotBuildings)
+  useEffect(() => {
+    classesRef.current = classes
+    const pb: PlotBuildings = { onPlot: classes.onPlot.size, cut: classes.cut.size, cutEdges: classes.cutEdges }
+    setPlotBuildings(pb)
+  }, [classes, setPlotBuildings])
 
   const edgeData = useMemo<EdgeDatum[]>(() => {
     if (!plot) return []
@@ -260,7 +307,22 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
     const outlinePrisms = prisms.filter((p, i) => i === 0 || i === last || Math.floor(p.z1 / every) !== Math.floor(prisms[i - 1].z1 / every))
     const groundRing: Prism = { ...prisms[0], z1: 0.05 }
     const t = engine.site.frame.toDeck
-    return { mesh: buildMesh(prisms, t), outlines: topOutlines([groundRing, ...outlinePrisms], t), origin: engine.site.frame.origin }
+    // Height labels on the outlines (they mark heights, not floors), at the outline's south-east-most corner.
+    // At most ~12 labels: thin them to every 2nd/3rd… outline on tall envelopes; always label the top.
+    const marks = outlinePrisms.slice(1)
+    const stride = Math.max(1, Math.ceil(marks.length / 12))
+    const topZ = marks.length ? marks[marks.length - 1].z1 : 0
+    const labels = marks
+      .filter((p, i) => i === marks.length - 1 || ((i + 1) % stride === 0 && topZ - p.z1 >= (every * stride) / 2))
+      .map((p, i, arr) => {
+        let best: [number, number] = [0, 0]
+        let score = -Infinity
+        for (const poly of p.region) for (const q of poly.outer) if (q[0] - q[1] > score) [score, best] = [q[0] - q[1], q]
+        const [x, y] = t(best)
+        const top = i === arr.length - 1
+        return { position: [x, y, p.z1] as [number, number, number], text: top ? `${p.z1} m${env.capped ? '+' : ''} top` : `${p.z1} m` }
+      })
+    return { mesh: buildMesh(prisms, t), outlines: topOutlines([groundRing, ...outlinePrisms], t), labels, origin: engine.site.frame.origin }
   }, [engine, regime])
 
   useEffect(() => {
@@ -271,11 +333,26 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
         extruded: true,
         pickable: true,
         getPolygon: (b) => (b.geometry.type === 'Polygon' ? b.geometry.coordinates : b.geometry.coordinates[0]) as [number, number][][],
-        getElevation: (b) => (hidden.has(b.properties.id) ? 0 : b.properties.h),
-        getFillColor: (b) => (hidden.has(b.properties.id) ? [0, 0, 0, 0] : [...HEIGHT_SOURCES[b.properties.s].color, 255]),
-        updateTriggers: { getElevation: hiddenKey, getFillColor: hiddenKey },
+        getElevation: (b) => (classes.onPlot.has(b.properties.id) ? 0 : b.properties.h),
+        getFillColor: (b) =>
+          classes.onPlot.has(b.properties.id) ? [0, 0, 0, 0] : classes.cut.has(b.properties.id) ? CUT_COLOR : [...HEIGHT_SOURCES[b.properties.s].color, 255],
+        updateTriggers: { getElevation: classKey, getFillColor: classKey },
         material: { ambient: 0.55, diffuse: 0.55, shininess: 12, specularColor: [40, 40, 40] },
       }),
+      // Existing buildings on the plot: kept visible as ghosts (the new building replaces them).
+      new PolygonLayer<Building>({
+        id: 'existing-on-plot',
+        data: ghosts,
+        extruded: true,
+        wireframe: true,
+        pickable: true,
+        getPolygon: (b) => (b.geometry.type === 'Polygon' ? b.geometry.coordinates : b.geometry.coordinates[0]) as [number, number][][],
+        getElevation: (b) => b.properties.h,
+        getFillColor: GHOST_FILL,
+        getLineColor: GHOST_LINE,
+        material: false,
+        parameters: { depthWriteEnabled: false },
+      }) as unknown as SolidPolygonLayer<Building>,
       new PathLayer<EdgeDatum>({
         id: 'plot-edges',
         data: edgeData,
@@ -298,6 +375,7 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
         getPosition: (d) => [(d.path[0][0] + d.path[1][0]) / 2, (d.path[0][1] + d.path[1][1]) / 2],
         getText: (d) => (d.index < 26 ? String.fromCharCode(65 + d.index) : `E${d.index + 1}`),
         getSize: 13,
+        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
         getColor: (d) => [...EDGE_COLORS[d.kind], 255],
         fontWeight: 700,
         background: true,
@@ -337,15 +415,33 @@ export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void;
           widthUnits: 'pixels',
           getWidth: 1.2,
         }) as unknown as PathLayer<EdgeDatum>,
+        new TextLayer<{ position: [number, number, number]; text: string }>({
+          id: 'envelope-heights',
+          ...common,
+          data: envelopeMesh.labels,
+          getPosition: (d) => d.position,
+          getText: (d) => d.text,
+          getSize: 11,
+          fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+          fontWeight: 600,
+          getColor: [...ENVELOPE_COLOR[regime], 255],
+          getTextAnchor: 'start',
+          getAlignmentBaseline: 'center',
+          getPixelOffset: [6, 0],
+          background: true,
+          getBackgroundColor: [255, 255, 255, 200],
+          backgroundPadding: [3, 1],
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
       )
     }
     overlayRef.current?.setProps({ layers })
-  }, [context, hidden, hiddenKey, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
+  }, [context, classes, classKey, ghosts, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
 
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" />
-      <Legend error={contextError} count={context.length - hidden.size} />
+      <Legend error={contextError} count={context.length} />
     </div>
   )
 }
@@ -357,12 +453,22 @@ function Legend({ error, count }: { error: string | null; count: number }) {
     ['Google, capped at 100 m', HEIGHT_SOURCES.c.color],
     ['Estimated from footprint', HEIGHT_SOURCES.e.color],
   ]
+  const marks: [string, string][] = [
+    ['Existing on the plot (to be replaced)', 'rgba(148,163,184,0.35)'],
+    ['Cut by the plot boundary: check', `rgb(${CUT_COLOR.slice(0, 3).join(',')})`],
+  ]
   return (
     <div className="pointer-events-none absolute bottom-8 left-3 rounded-lg bg-white/90 px-3 py-2 text-xs shadow-sm ring-1 ring-slate-200 backdrop-blur">
       <div className="mb-1 font-medium text-slate-700">Building height source</div>
       {rows.map(([label, c]) => (
         <div key={label} className="flex items-center gap-2 text-slate-600">
           <span className="inline-block h-2.5 w-2.5 rounded-sm ring-1 ring-slate-300" style={{ background: `rgb(${c.join(',')})` }} />
+          {label}
+        </div>
+      ))}
+      {marks.map(([label, c]) => (
+        <div key={label} className="flex items-center gap-2 text-slate-600">
+          <span className="inline-block h-2.5 w-2.5 rounded-sm ring-1 ring-slate-400" style={{ background: c }} />
           {label}
         </div>
       ))}

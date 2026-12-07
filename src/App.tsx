@@ -3,7 +3,7 @@ import { MapView, type MapHandle } from './map/MapView'
 import { useStore, type BuildingType } from './state/store'
 import { loadZones, lookupZone, plotAreaM2, SUPPORTED_ZONE, type ZoneResult } from './site/zones'
 import { useEngine } from './engine/useEngine'
-import { EdgesPanel } from './ui/EdgesPanel'
+import { EdgesPanel, edgeLetter } from './ui/EdgesPanel'
 import { RulesPanel } from './ui/RulesPanel'
 import { Section, Segmented } from './ui/ui'
 
@@ -47,6 +47,7 @@ function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'info'; child
 
 function ZonePanel() {
   const plot = useStore((s) => s.plot)
+  const pb = useStore((s) => s.plotBuildings)
   const { result, error } = useZone()
   if (!plot) return <p className="text-sm text-slate-500">Draw a plot on the map to see its zone and the rules that apply.</p>
   if (error) return <p className="text-sm text-rose-700">Could not load zone data: {error}</p>
@@ -76,6 +77,17 @@ function ZonePanel() {
             <Badge tone="info">{fmt(result.boundaryDistanceM ?? 0)} m inside the zone edge</Badge>
           )}
         </div>
+      )}
+      {pb.cut > 0 && (
+        <Badge tone="warn">
+          The boundary{pb.cutEdges.length ? ` (edge ${pb.cutEdges.map(edgeLetter).join(', ')})` : ''} cuts through {pb.cut} existing building{pb.cut > 1 ? 's' : ''}, shown in
+          red. Check the plot corners; footprints can be 1–3 m off.
+        </Badge>
+      )}
+      {pb.onPlot > 0 && (
+        <p className="text-xs text-slate-500">
+          {pb.onPlot} existing building{pb.onPlot > 1 ? 's' : ''} on the plot, shown as outlines, assumed replaced by the new building.
+        </p>
       )}
     </div>
   )

@@ -105,6 +105,10 @@ try {
     await evaluate(`window.__map?.jumpTo({ pitch: 0, bearing: 0 }); 0`)
     await sleep(1500)
     await shot('04-top-down')
+    // Drag corner C into the neighbouring building to the east (top-down view): they should turn red and be flagged.
+    await evaluate(`(() => { const s = window.__store.getState(); const p = s.plot.map((q) => [...q]); const q = window.__map.unproject([960, 420]); p[2] = [q.lng, q.lat]; s.setPlot(p); return 0 })()`)
+    await sleep(1500)
+    await shot('05-cut')
     const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText.slice(0, 1500)`)
     console.log('--- results panel ---\n' + panel)
   }

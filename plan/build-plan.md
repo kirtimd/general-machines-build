@@ -202,6 +202,10 @@ Each phase ends with a commit and a Vercel deploy, so the live link always works
 - Pick the 4 demo presets on real Asok parcels (§8).
 - Visual pass: typography, colours, empty and error states, loading states, camera framing on the plot, and a mobile-width layout.
 - Performance: measure a recompute while dragging. Move the engine to a Web Worker only if it takes > 30 ms.
+- Plot accuracy (from user testing, if time permits):
+  - Flag, don't block, corners that land inside a building or on a road. The data is 1–3 m approximate, and the true boundary is the title deed.
+  - Corners table: lat/lng per corner and length per edge, editable; paste surveyed coordinates; export the plot as GeoJSON.
+- Visibility while drawing (from user testing, if time permits): fade buildings within ~150 m of the plot while drawing or dragging, so the corner being placed stays visible.
 - **Done:** a client could use it unaided.
 
 ### Phase 5: Break it
