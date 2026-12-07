@@ -1,5 +1,4 @@
 import {
-  area as turfArea,
   bbox as turfBbox,
   booleanIntersects,
   booleanWithin,
@@ -10,6 +9,7 @@ import {
 } from '@turf/turf'
 import type { Feature, FeatureCollection, LineString, MultiPolygon, Polygon } from 'geojson'
 import type { LngLat } from '../state/store'
+import { ringAreaM2 } from '../geo/local'
 
 export const SUPPORTED_ZONE = 'ย.10'
 /** Plots closer than this to a zone boundary are flagged: the KNS polygons are simplified (A5). */
@@ -54,8 +54,9 @@ export function plotFeature(ring: LngLat[]): Feature<Polygon> {
   return polygon([[...ring, ring[0]]])
 }
 
+/** Same measure as the engine (WGS84 metres at the plot), so the panels agree to the m². */
 export function plotAreaM2(ring: LngLat[]): number {
-  return turfArea(plotFeature(ring))
+  return ringAreaM2(ring)
 }
 
 function bboxOverlap(a: number[], b: number[]) {

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { MapView, type MapHandle } from './map/MapView'
 import { useStore, type BuildingType } from './state/store'
 import { loadZones, lookupZone, plotAreaM2, SUPPORTED_ZONE, type ZoneResult } from './site/zones'
+import { useEngine } from './engine/useEngine'
+import { EdgesPanel } from './ui/EdgesPanel'
+import { RulesPanel } from './ui/RulesPanel'
+import { Section, Segmented } from './ui/ui'
 
 const TYPES: { id: BuildingType; label: string }[] = [
   { id: 'condo', label: 'Condo' },
@@ -84,6 +88,14 @@ export default function App() {
   const plot = useStore((s) => s.plot)
   const buildingType = useStore((s) => s.buildingType)
   const setBuildingType = useStore((s) => s.setBuildingType)
+  const regime = useStore((s) => s.regime)
+  const setRegime = useStore((s) => s.setRegime)
+  const hotelAsResidential = useStore((s) => s.hotelAsResidential)
+  const setHotelAsResidential = useStore((s) => s.setHotelAsResidential)
+  const engine = useEngine()
+  const { result: zone } = useZone()
+  const supported = zone?.status === 'inside' && zone.supported
+  const highGate = engine?.envelopes.high.gate
 
   return (
     <div className="flex h-full flex-col">
@@ -92,11 +104,11 @@ export default function App() {
           <h1 className="text-base font-semibold tracking-tight">Plot Envelope · Bangkok</h1>
           <p className="text-xs text-slate-500">What you can build on a plot in zone {SUPPORTED_ZONE}, under the Bangkok Comprehensive Plan 2013 (in force; 4th revision in draft)</p>
         </div>
+        {import.meta.env.DEV && engine && <span className="text-[11px] tabular-nums text-slate-400">engine {engine.ms.toFixed(1)} ms</span>}
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="w-72 shrink-0 space-y-6 overflow-y-auto border-r border-slate-200 bg-white p-5">
-          <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Plot</h2>
+        <aside className="w-80 shrink-0 space-y-6 overflow-y-auto border-r border-slate-200 bg-white p-5">
+          <Section title="Plot">
             <div className="flex gap-2">
               <button
                 className="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
@@ -114,28 +126,53 @@ export default function App() {
             <p className="text-xs text-slate-500">
               {drawing ? 'Click each corner; click the first point (or double-click) to close.' : 'Drag corners to edit; drag a midpoint to add a corner.'}
             </p>
-          </section>
-          <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Building type</h2>
-            <div className="grid grid-cols-3 rounded-lg bg-slate-100 p-1 text-sm">
-              {TYPES.map((t) => (
-                <button
-                  key={t.id}
-                  className={`rounded-md py-1.5 font-medium ${buildingType === t.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}
-                  onClick={() => setBuildingType(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </section>
+          </Section>
+          <Section title="Building type">
+            <Segmented value={buildingType} options={TYPES} onChange={setBuildingType} />
+            {buildingType === 'hotel' && (
+              <label className="flex items-start gap-2 text-xs text-slate-600">
+                <input type="checkbox" className="mt-0.5" checked={hotelAsResidential} onChange={(e) => setHotelAsResidential(e.target.checked)} />
+                <span>Treat the hotel as residential for open space (30% of land, not 10%). The ordinance is open to both readings (def. 109 vs 112).</span>
+              </label>
+            )}
+          </Section>
+          {engine && supported && (
+            <>
+              <Section title="Building class">
+                <Segmented
+                  value={regime}
+                  options={[
+                    { id: 'mid', label: 'Mid-rise < 23 m' },
+                    { id: 'high', label: 'High-rise' },
+                  ]}
+                  onChange={setRegime}
+                />
+                <p className="text-xs text-slate-500">
+                  {regime === 'mid'
+                    ? 'Under 23 m and 10,000 m²: smaller setbacks, but the height and floor area are capped.'
+                    : highGate?.ok
+                      ? 'MR 33 applies: 6 m from every edge, and the road plane sets the height.'
+                      : `Blocked: ${highGate?.reason}`}
+                </p>
+              </Section>
+              <Section title="Edges">
+                <EdgesPanel engine={engine} />
+              </Section>
+            </>
+          )}
         </aside>
         <main className="relative min-w-0 flex-1">
-          <MapView onReady={onReady} />
+          <MapView onReady={onReady} engine={supported ? engine : null} />
         </main>
-        <aside className="w-80 shrink-0 space-y-4 overflow-y-auto border-l border-slate-200 bg-white p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Site</h2>
-          <ZonePanel />
+        <aside className="w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-5">
+          <Section title="Site">
+            <ZonePanel />
+          </Section>
+          {engine && supported && (
+            <Section title="Rules that apply">
+              <RulesPanel engine={engine} />
+            </Section>
+          )}
         </aside>
       </div>
     </div>

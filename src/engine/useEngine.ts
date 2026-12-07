@@ -1,0 +1,42 @@
+import { useMemo } from 'react'
+import { useStore } from '../state/store'
+import { computeBudget, type Budget } from './budget'
+import { computeEnvelope, type Envelope, type Regime } from './envelope'
+import { buildSite, type Site } from './site'
+
+export interface EngineResult {
+  site: Site
+  envelopes: Record<Regime, Envelope>
+  budgets: Record<Regime, Budget>
+  /** Compute time, ms: shown in dev and used to decide on a Web Worker (build-plan phase 4). */
+  ms: number
+}
+
+export function compute(
+  plot: NonNullable<ReturnType<typeof useStore.getState>['plot']>,
+  edges: ReturnType<typeof useStore.getState>['edges'],
+  buildingType: ReturnType<typeof useStore.getState>['buildingType'],
+  hotelAsResidential: boolean,
+): EngineResult {
+  const t0 = performance.now()
+  const site = buildSite(plot, edges, { buildingType, stationDistanceM: null, stationApprox: false, hotelAsResidential })
+  const envelopes = { mid: computeEnvelope(site, 'mid'), high: computeEnvelope(site, 'high') }
+  const budgets = { mid: computeBudget(site, 'mid'), high: computeBudget(site, 'high') }
+  return { site, envelopes, budgets, ms: performance.now() - t0 }
+}
+
+export function useEngine(): EngineResult | null {
+  const plot = useStore((s) => s.plot)
+  const edges = useStore((s) => s.edges)
+  const buildingType = useStore((s) => s.buildingType)
+  const hotelAsResidential = useStore((s) => s.hotelAsResidential)
+  return useMemo(() => {
+    if (!plot || plot.length < 3 || edges.length !== plot.length) return null
+    try {
+      return compute(plot, edges, buildingType, hotelAsResidential)
+    } catch (e) {
+      console.error('engine failed', e)
+      return null
+    }
+  }, [plot, edges, buildingType, hotelAsResidential])
+}

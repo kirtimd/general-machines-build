@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { SolidPolygonLayer } from '@deck.gl/layers'
+import { PathLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
+import { SimpleMeshLayer } from '@deck.gl/mesh-layers'
+import { COORDINATE_SYSTEM } from '@deck.gl/core'
 import { bbox as turfBbox, booleanIntersects } from '@turf/turf'
 import {
   TerraDraw,
@@ -13,6 +15,22 @@ import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
 import { useStore, type LngLat } from '../state/store'
 import { buildingsNear, HEIGHT_SOURCES, type Building } from '../site/buildings'
 import { plotFeature } from '../site/zones'
+import type { EngineResult } from '../engine/useEngine'
+import type { EdgeKind } from '../engine/site'
+import { buildMesh, topOutlines, type Prism } from './mesh'
+
+export const EDGE_COLORS: Record<EdgeKind, [number, number, number]> = {
+  road: [234, 88, 12],
+  private: [100, 116, 139],
+  water: [14, 165, 233],
+}
+const ENVELOPE_COLOR: Record<'mid' | 'high', [number, number, number]> = { mid: [16, 185, 129], high: [37, 99, 235] }
+
+interface EdgeDatum {
+  index: number
+  path: [number, number][]
+  kind: EdgeKind
+}
 
 // MapLibre is pinned to 5.x: deck.gl 9.4's interleaved mode reads map.transform, which MapLibre 6 removed (D1).
 
@@ -55,12 +73,16 @@ function buildingsOnPlot(buildings: Building[], plot: LngLat[] | null): Set<stri
   return hidden
 }
 
-export function MapView({ onReady }: { onReady?: (h: MapHandle) => void }) {
+export function MapView({ onReady, engine }: { onReady?: (h: MapHandle) => void; engine: EngineResult | null }) {
   const container = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<MapboxOverlay | null>(null)
   const setPlot = useStore((s) => s.setPlot)
   const setDrawing = useStore((s) => s.setDrawing)
   const plot = useStore((s) => s.plot)
+  const edges = useStore((s) => s.edges)
+  const selectedEdge = useStore((s) => s.selectedEdge)
+  const selectEdge = useStore((s) => s.selectEdge)
+  const regime = useStore((s) => s.regime)
   const [context, setContext] = useState<Building[]>([])
   const [contextError, setContextError] = useState<string | null>(null)
 
@@ -214,23 +236,111 @@ export function MapView({ onReady }: { onReady?: (h: MapHandle) => void }) {
   // deck.gl compares updateTriggers shallowly, and a Set has no enumerable keys: use a string key.
   const hiddenKey = useMemo(() => [...hidden].sort().join(','), [hidden])
 
+  const edgeData = useMemo<EdgeDatum[]>(() => {
+    if (!plot) return []
+    return plot.map((a, i) => ({ index: i, path: [a, plot[(i + 1) % plot.length]], kind: edges[i]?.kind ?? 'private' }))
+  }, [plot, edges])
+
+  const envelopeMesh = useMemo(() => {
+    const env = engine?.envelopes[regime]
+    if (!env || !env.gate.ok || env.slices.length === 0) return null
+    const [r, g, b] = ENVELOPE_COLOR[regime]
+    const n = env.slices.length
+    const prisms: Prism[] = env.slices.map((sl, i) => ({
+      region: sl.region,
+      z0: sl.z0,
+      z1: sl.z1,
+      color: [r / 255, g / 255, b / 255, 1],
+      noBottom: i > 0,
+      noTop: i < n - 1,
+    }))
+    // Outlines: ground, every 5 m, and the top; a line every metre reads as hatching.
+    const last = prisms.length - 1
+    const every = env.top > 120 ? 10 : 5
+    const outlinePrisms = prisms.filter((p, i) => i === 0 || i === last || Math.floor(p.z1 / every) !== Math.floor(prisms[i - 1].z1 / every))
+    const groundRing: Prism = { ...prisms[0], z1: 0.05 }
+    const t = engine.site.frame.toDeck
+    return { mesh: buildMesh(prisms, t), outlines: topOutlines([groundRing, ...outlinePrisms], t), origin: engine.site.frame.origin }
+  }, [engine, regime])
+
   useEffect(() => {
-    overlayRef.current?.setProps({
-      layers: [
-        new SolidPolygonLayer<Building>({
-          id: 'context-buildings',
-          data: context,
-          extruded: true,
-          pickable: true,
-          getPolygon: (b) => (b.geometry.type === 'Polygon' ? b.geometry.coordinates : b.geometry.coordinates[0]) as [number, number][][],
-          getElevation: (b) => (hidden.has(b.properties.id) ? 0 : b.properties.h),
-          getFillColor: (b) => (hidden.has(b.properties.id) ? [0, 0, 0, 0] : [...HEIGHT_SOURCES[b.properties.s].color, 255]),
-          updateTriggers: { getElevation: hiddenKey, getFillColor: hiddenKey },
-          material: { ambient: 0.55, diffuse: 0.55, shininess: 12, specularColor: [40, 40, 40] },
-        }),
-      ],
-    })
-  }, [context, hidden, hiddenKey])
+    const layers = [
+      new SolidPolygonLayer<Building>({
+        id: 'context-buildings',
+        data: context,
+        extruded: true,
+        pickable: true,
+        getPolygon: (b) => (b.geometry.type === 'Polygon' ? b.geometry.coordinates : b.geometry.coordinates[0]) as [number, number][][],
+        getElevation: (b) => (hidden.has(b.properties.id) ? 0 : b.properties.h),
+        getFillColor: (b) => (hidden.has(b.properties.id) ? [0, 0, 0, 0] : [...HEIGHT_SOURCES[b.properties.s].color, 255]),
+        updateTriggers: { getElevation: hiddenKey, getFillColor: hiddenKey },
+        material: { ambient: 0.55, diffuse: 0.55, shininess: 12, specularColor: [40, 40, 40] },
+      }),
+      new PathLayer<EdgeDatum>({
+        id: 'plot-edges',
+        data: edgeData,
+        pickable: true,
+        widthUnits: 'pixels',
+        getPath: (d) => d.path,
+        getWidth: (d) => (d.index === selectedEdge ? 9 : d.kind === 'private' ? 3 : 6),
+        getColor: (d) => [...EDGE_COLORS[d.kind], d.index === selectedEdge ? 255 : 220],
+        capRounded: true,
+        onClick: ({ object }) => {
+          if (object) selectEdge((object as EdgeDatum).index)
+          return true
+        },
+        updateTriggers: { getWidth: selectedEdge, getColor: selectedEdge },
+        parameters: { depthCompare: 'always' },
+      }),
+      new TextLayer<EdgeDatum>({
+        id: 'edge-labels',
+        data: edgeData,
+        getPosition: (d) => [(d.path[0][0] + d.path[1][0]) / 2, (d.path[0][1] + d.path[1][1]) / 2],
+        getText: (d) => (d.index < 26 ? String.fromCharCode(65 + d.index) : `E${d.index + 1}`),
+        getSize: 13,
+        getColor: (d) => [...EDGE_COLORS[d.kind], 255],
+        fontWeight: 700,
+        background: true,
+        getBackgroundColor: [255, 255, 255, 230],
+        backgroundPadding: [4, 2],
+        pickable: true,
+        onClick: ({ object }) => {
+          if (object) selectEdge((object as EdgeDatum).index)
+          return true
+        },
+        parameters: { depthCompare: 'always' },
+      }) as unknown as PathLayer<EdgeDatum>,
+    ]
+    if (envelopeMesh) {
+      const common = {
+        coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
+        coordinateOrigin: [envelopeMesh.origin[0], envelopeMesh.origin[1], 0] as [number, number, number],
+      }
+      layers.push(
+        new SimpleMeshLayer({
+          id: 'envelope',
+          ...common,
+          data: [{ position: [0, 0, 0] }],
+          mesh: envelopeMesh.mesh,
+          getPosition: (d: { position: [number, number, number] }) => d.position,
+          getColor: [...ENVELOPE_COLOR[regime], 46],
+          material: { ambient: 0.6, diffuse: 0.5, shininess: 0, specularColor: [0, 0, 0] },
+          parameters: { depthWriteEnabled: false },
+          pickable: false,
+        }) as unknown as PathLayer<EdgeDatum>,
+        new PathLayer<[number, number, number][]>({
+          id: 'envelope-outlines',
+          ...common,
+          data: envelopeMesh.outlines,
+          getPath: (d) => d,
+          getColor: [...ENVELOPE_COLOR[regime], 170],
+          widthUnits: 'pixels',
+          getWidth: 1.2,
+        }) as unknown as PathLayer<EdgeDatum>,
+      )
+    }
+    overlayRef.current?.setProps({ layers })
+  }, [context, hidden, hiddenKey, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
 
   return (
     <div className="relative h-full w-full">

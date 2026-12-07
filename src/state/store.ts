@@ -1,27 +1,88 @@
 import { create } from 'zustand'
+import type { EdgeSpec } from '../engine/site'
+import type { Regime } from '../engine/envelope'
 
 /** [lng, lat] */
 export type LngLat = [number, number]
 
 export type BuildingType = 'condo' | 'office' | 'hotel'
 
+export const DEFAULT_EDGE: EdgeSpec = { kind: 'private', width: 0 }
+
 export interface AppState {
   /** Plot outline as an open ring (first vertex not repeated), WGS84. */
   plot: LngLat[] | null
+  /** One spec per plot edge; edge i runs plot[i] → plot[i+1]. */
+  edges: EdgeSpec[]
+  selectedEdge: number | null
   buildingType: BuildingType
+  regime: Regime
+  hotelAsResidential: boolean
   /** True while the user is drawing a new plot. */
   drawing: boolean
   setPlot: (plot: LngLat[] | null) => void
+  setEdge: (i: number, patch: Partial<EdgeSpec>) => void
+  selectEdge: (i: number | null) => void
   setBuildingType: (t: BuildingType) => void
+  setRegime: (r: Regime) => void
+  setHotelAsResidential: (v: boolean) => void
   setDrawing: (d: boolean) => void
+}
+
+const mid = (a: LngLat, b: LngLat): LngLat => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+const M_PER_DEG = 111_319.49
+
+/**
+ * Carry edge settings across a plot edit. Same vertex count (a drag): keep by index.
+ * Otherwise (a vertex added or removed): each new edge takes the settings of the old edge whose midpoint
+ * is nearest and which runs in a similar direction; anything else defaults to a private boundary.
+ */
+function remapEdges(oldPlot: LngLat[] | null, oldEdges: EdgeSpec[], plot: LngLat[]): EdgeSpec[] {
+  const n = plot.length
+  if (!oldPlot) return Array.from({ length: n }, () => ({ ...DEFAULT_EDGE }))
+  if (oldPlot.length === n) return Array.from({ length: n }, (_, i) => oldEdges[i] ?? { ...DEFAULT_EDGE })
+  const kx = Math.cos((plot[0][1] * Math.PI) / 180) * M_PER_DEG
+  const vec = (a: LngLat, b: LngLat) => [(b[0] - a[0]) * kx, (b[1] - a[1]) * M_PER_DEG]
+  return plot.map((a, i) => {
+    const b = plot[(i + 1) % n]
+    const m = mid(a, b)
+    const v = vec(a, b)
+    let best: EdgeSpec | null = null
+    let bestD = Infinity
+    oldPlot.forEach((oa, j) => {
+      const ob = oldPlot[(j + 1) % oldPlot.length]
+      const om = mid(oa, ob)
+      const d = Math.hypot((om[0] - m[0]) * kx, (om[1] - m[1]) * M_PER_DEG)
+      const ov = vec(oa, ob)
+      const cos = (v[0] * ov[0] + v[1] * ov[1]) / (Math.hypot(v[0], v[1]) * Math.hypot(ov[0], ov[1]) || 1)
+      if (cos > 0.9 && d < bestD && d < 60) {
+        bestD = d
+        best = oldEdges[j] ?? null
+      }
+    })
+    return best ? { ...(best as EdgeSpec) } : { ...DEFAULT_EDGE }
+  })
 }
 
 export const useStore = create<AppState>((set) => ({
   plot: null,
+  edges: [],
+  selectedEdge: null,
   buildingType: 'condo',
+  regime: 'high',
+  hotelAsResidential: false,
   drawing: false,
-  setPlot: (plot) => set({ plot }),
+  setPlot: (plot) =>
+    set((s) => ({
+      plot,
+      edges: plot ? remapEdges(s.plot, s.edges, plot) : [],
+      selectedEdge: plot && s.selectedEdge !== null && s.selectedEdge < plot.length ? s.selectedEdge : null,
+    })),
+  setEdge: (i, patch) => set((s) => ({ edges: s.edges.map((e, j) => (j === i ? { ...e, ...patch, widthApprox: patch.width !== undefined ? false : e.widthApprox } : e)) })),
+  selectEdge: (selectedEdge) => set({ selectedEdge }),
   setBuildingType: (buildingType) => set({ buildingType }),
+  setRegime: (regime) => set({ regime }),
+  setHotelAsResidential: (hotelAsResidential) => set({ hotelAsResidential }),
   setDrawing: (drawing) => set({ drawing }),
 }))
 

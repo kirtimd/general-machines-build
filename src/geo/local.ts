@@ -6,24 +6,49 @@ import type { LngLat } from '../state/store'
 
 export type Pt = [number, number]
 
-const M_PER_DEG = 111_319.49
+// WGS84 ellipsoid: true ground metres at the plot's latitude (areas within ~0.01% over a plot).
+const A = 6_378_137
+const E2 = 0.00669437999014
+/** deck.gl's sphere for METER_OFFSETS (@math.gl/web-mercator EARTH_CIRCUMFERENCE). */
+const DECK_CIRCUMFERENCE = 40.03e6
 
 export interface Frame {
   origin: LngLat
   toLocal: (p: LngLat) => Pt
   toLngLat: (p: Pt) => LngLat
+  /** Local (true) metres → deck.gl METER_OFFSETS metres about the same origin. */
+  toDeck: (p: Pt) => Pt
+}
+
+/** Metres per degree of longitude and latitude on the WGS84 ellipsoid at latitude lat. */
+export function metresPerDegree(lat: number): [number, number] {
+  const phi = (lat * Math.PI) / 180
+  const s2 = Math.sin(phi) ** 2
+  const N = A / Math.sqrt(1 - E2 * s2) // prime vertical radius
+  const M = (A * (1 - E2)) / (1 - E2 * s2) ** 1.5 // meridional radius
+  return [(Math.PI / 180) * N * Math.cos(phi), (Math.PI / 180) * M]
 }
 
 export function makeFrame(ring: LngLat[]): Frame {
   const lng0 = ring.reduce((s, p) => s + p[0], 0) / ring.length
   const lat0 = ring.reduce((s, p) => s + p[1], 0) / ring.length
-  const kx = M_PER_DEG * Math.cos((lat0 * Math.PI) / 180)
-  const ky = M_PER_DEG
+  const [kx, ky] = metresPerDegree(lat0)
+  const dkx = (DECK_CIRCUMFERENCE * Math.cos((lat0 * Math.PI) / 180)) / 360
+  const dky = DECK_CIRCUMFERENCE / 360
+  const sx = dkx / kx
+  const sy = dky / ky
   return {
     origin: [lng0, lat0],
     toLocal: ([lng, lat]) => [(lng - lng0) * kx, (lat - lat0) * ky],
     toLngLat: ([x, y]) => [lng0 + x / kx, lat0 + y / ky],
+    toDeck: ([x, y]) => [x * sx, y * sy],
   }
+}
+
+/** Plot area in true m², the same measure the engine uses. */
+export function ringAreaM2(ring: LngLat[]): number {
+  const f = makeFrame(ring)
+  return Math.abs(signedArea(ring.map(f.toLocal)))
 }
 
 export const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]]

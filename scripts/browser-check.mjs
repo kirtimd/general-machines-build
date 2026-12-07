@@ -86,6 +86,8 @@ try {
   const btn = await evaluate(`(() => { const b=[...document.querySelectorAll('button')].find(b=>/Draw plot/.test(b.textContent)); if(!b) return null; const r=b.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] })()`)
   console.log('draw button at', btn)
   if (btn) {
+    await evaluate(`window.__map?.jumpTo({ zoom: 17.8 }); 0`)
+    await sleep(2500)
     await click(btn[0], btn[1])
     await sleep(300)
     const pts = [[640, 420], [760, 400], [790, 520], [650, 540]]
@@ -96,10 +98,14 @@ try {
     const plot = await evaluate(`JSON.stringify(window.__store?.getState().plot ?? null)`)
     console.log('plot', plot)
     if (plot && plot !== 'null') writeFileSync(join(outDir, 'plot.json'), plot)
+    // Mark edge B as a 12 m road (dev-only store handle) and look at the envelope.
+    await evaluate(`window.__store?.getState().setEdge(1, { kind: 'road', width: 12 }); 0`)
+    await sleep(1500)
+    await shot('03-road')
     await evaluate(`window.__map?.jumpTo({ pitch: 0, bearing: 0 }); 0`)
     await sleep(1500)
-    await shot('03-top-down')
-    const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText`)
+    await shot('04-top-down')
+    const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText.slice(0, 1500)`)
     console.log('--- results panel ---\n' + panel)
   }
 } catch (e) {

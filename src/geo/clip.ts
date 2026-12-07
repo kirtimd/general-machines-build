@@ -45,7 +45,7 @@ function fromPaths(paths: Paths64): Region {
     // A hole belongs to the smallest outer that contains its first vertex.
     let best: (typeof outers)[number] | null = null
     for (const o of outers) {
-      if (Clipper.pointInPolygon(h[0], o.path) !== PointInPolygonResult.IsOutside) {
+      if (Clipper.pointInPolygon(new Point64(h[0].x, h[0].y), o.path) !== PointInPolygonResult.IsOutside) {
         if (!best || Math.abs(Clipper.area(o.path)) < Math.abs(Clipper.area(best.path))) best = o
       }
     }

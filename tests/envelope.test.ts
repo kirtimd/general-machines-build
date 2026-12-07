@@ -4,11 +4,11 @@ import { allowedAt, computeEnvelope, highRiseGate, regimeParams } from '../src/e
 import { area } from '../src/geo/clip'
 import { buildingLine } from '../src/rules/control'
 import type { LngLat } from '../src/state/store'
+import { metresPerDegree } from '../src/geo/local'
 
 const LAT0 = 13.7424
 const LNG0 = 100.5705
-const KX = 111_319.49 * Math.cos((LAT0 * Math.PI) / 180)
-const KY = 111_319.49
+const [KX, KY] = metresPerDegree(LAT0)
 
 /** Build a lng/lat ring from local metre coordinates around the demo centre. */
 function ringFromMetres(pts: [number, number][]): LngLat[] {
@@ -129,4 +129,26 @@ describe('concave plot (L shape)', () => {
     expect(area(r)).toBeCloseTo(704 + 36 - 9 * Math.PI, 1)
     expect(r).toHaveLength(1)
   })
+})
+
+describe('fast envelope matches the reference boolean at every slice', () => {
+  const shapes: Record<string, [number, number][]> = {
+    square: [[0, 0], [40, 0], [40, 40], [0, 40]],
+    L: [[0, 0], [60, 0], [60, 20], [20, 20], [20, 60], [0, 60]],
+    skewed: [[0, 0], [70, 8], [55, 50], [12, 62], [-6, 30]],
+  }
+  for (const [name, pts] of Object.entries(shapes)) {
+    for (const regime of ['mid', 'high'] as const) {
+      it(`${name}, ${regime}`, () => {
+        const ring = ringFromMetres(pts)
+        const specs: EdgeSpec[] = pts.map((_, i) => (i === 0 ? { kind: 'road', width: 12 } : i === 2 ? { kind: 'road', width: 8 } : { kind: 'private', width: 0 }))
+        const site = buildSite(ring, specs, opts)
+        const env = computeEnvelope(site, regime)
+        const p = regimeParams(regime)
+        for (const sl of env.slices) {
+          expect(sl.area).toBeCloseTo(area(allowedAt(site, p, sl.z1)), 0) // ±0.5 m²: mm rounding
+        }
+      })
+    }
+  }
 })

@@ -5,6 +5,7 @@
  * (Euclidean distance to the boundary).
  */
 import { clean, difference, fromRing, segmentBand, union, area, type Region } from '../geo/clip'
+import { add, len, scale, sub, type Pt } from '../geo/local'
 import {
   buildingLine,
   clearSpace,
@@ -82,6 +83,18 @@ export function edgeSetbackReason(edge: Edge, p: RegimeParams, z: number): strin
   return p.regime === 'high' ? 'MR 33 6 m' : 'openings / clear space'
 }
 
+/** Square-ended band along a road edge, built directly (same shape as segmentBand(..., 'square')). */
+function roadStrip(e: Edge, r: number): Region {
+  const d = sub(e.b, e.a)
+  const L = len(d) || 1
+  const u = scale(d, 1 / L)
+  const n: Pt = [-u[1], u[0]]
+  const a0 = sub(e.a, scale(u, r))
+  const b0 = add(e.b, scale(u, r))
+  return fromRing([sub(a0, scale(n, r)), sub(b0, scale(n, r)), add(b0, scale(n, r)), add(a0, scale(n, r))])
+}
+
+/** Reference implementation: the full boolean at one height. computeEnvelope must match it (tests). */
 export function allowedAt(site: Site, p: RegimeParams, z: number): Region {
   const bands: Region[] = site.edges.map((e) => segmentBand(e.a, e.b, edgeSetback(e, p, z), e.kind === 'road' ? 'square' : 'round'))
   return clean(difference(fromRing(site.ring), union(...bands)))
@@ -131,6 +144,10 @@ export function computeEnvelope(site: Site, regime: Regime): Envelope {
   const slices: Slice[] = []
   let prevKey = ''
   let capped = false
+  // Setbacks never shrink with height, and only road setbacks grow (the plane). So
+  // allowed(z) = base − ∪ grown road strips, where base = plot − ∪ bands at z = 0: one big boolean, then small ones.
+  const base0 = site.edges.map((e) => edgeSetback(e, params, 0))
+  const base = clean(difference(fromRing(site.ring), union(...site.edges.map((e, i) => segmentBand(e.a, e.b, base0[i], e.kind === 'road' ? 'square' : 'round')))))
   for (let z1 = SLICE_M; ; z1 += SLICE_M) {
     if (z1 > params.maxHeight + 1e-9) {
       if (regime === 'high') capped = true
@@ -142,7 +159,11 @@ export function computeEnvelope(site: Site, regime: Regime): Envelope {
       last.z1 = z1
       continue
     }
-    const region = allowedAt(site, params, z1)
+    const grown = site.edges.flatMap((e, i) => {
+      const sb = edgeSetback(e, params, z1)
+      return sb > base0[i] + 1e-9 ? [roadStrip(e, sb)] : []
+    })
+    const region = grown.length ? clean(difference(base, union(...grown))) : base
     if (region.length === 0) break
     slices.push({ z0: z1 - SLICE_M, z1, region, area: area(region) })
     prevKey = key
