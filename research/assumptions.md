@@ -35,6 +35,7 @@ Calls made where the sources are silent, ambiguous or unreachable. Each entry gi
 - **Known limits:**
   - The latest year is 2023, so buildings finished after 2023 will be missing or short.
   - The effective resolution is about 4 m.
+  - Heights are clipped to 0–100 m (Earth Engine catalogue entry). Asok towers over 100 m without an OSM height will read as 100 m and are labelled "capped" (added 2026-12-07; see `plan/decisions.md` D3).
   - Thailand's coverage is still to be confirmed. If it isn't covered, fall back to a fixed default height, visibly marked as estimated.
 - **In the tool:** colour or label the height source per building (OSM / Google / estimated).
 
@@ -90,3 +91,12 @@ Clause 37 (L2968) says to measure from the platform boundary.
 
 ### A11. Hotel room count = hotel GFA × 0.65 ÷ 35 m². **Decided as placeholders** (2026-12-06)
 This is needed for the "> 80 rooms" gate. The efficiency (0.65) and average room size (35 m²) are placeholders, to be tuned if time permits. The tool shows them as stated assumptions.
+
+### A12. Parking ratio: placeholders, labelled as unsourced. **Decided** (2026-12-07)
+- **Call:**
+  - 1 space per 120 m² of condo or office GFA, and 1 space per 5 hotel rooms;
+  - 30 m² per space, including aisles.
+- Parking floors count toward GFA (A3).
+- **Why:** the research did not find the Bangkok parking ratio (`bangkok-rules.md` §4 ⚠️). The tool needs a number to size the podium.
+- **In the tool:** labelled "assumed, not sourced" wherever parking appears.
+- **Revisit if:** MR 7 (2517) / MR 41 (2537) are read directly.
