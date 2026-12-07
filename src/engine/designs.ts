@@ -50,6 +50,8 @@ export interface Design {
   reason?: string
 }
 
+/** High-rise footprints are capped at GFA ÷ this, so a big plot still gets a building, not a one-storey shed. */
+const MIN_HIGH_FLOORS = 6
 /** Floors smaller than this are not built (m²). */
 export const MIN_FLOOR = 60
 /** Width of hard paving kept clear around the building when computing planted area: the MR 33 fire road, else 0. */
@@ -107,11 +109,12 @@ function fitFootprint(base: Region, ok: (f: Region) => boolean): Region | null {
   let lo = 0
   let hi = 1
   const at = (d: number) => clean(offset(base, -d))
-  while (hi < 100 && !ok(at(hi))) {
+  // ok holds for every smaller footprint, the empty one included: search for the smallest inset where it holds.
+  while (hi < 512 && !ok(at(hi))) {
     lo = hi
     hi *= 2
   }
-  if (area(at(hi)) < MIN_FLOOR || !ok(at(hi))) return null
+  if (!ok(at(hi))) return null
   for (let i = 0; i < 16; i++) {
     const mid = (lo + hi) / 2
     if (ok(at(mid))) hi = mid
@@ -122,13 +125,13 @@ function fitFootprint(base: Region, ok: (f: Region) => boolean): Region | null {
 }
 
 /** Footprint inside the envelope at the ground-floor top that meets coverage and planted area at the target GFA. */
-function footprintFor(site: Site, env: Envelope, budget: Budget, gfaTarget: number, groundTop: number): Region | null {
+function footprintFor(site: Site, env: Envelope, budget: Budget, gfaTarget: number, groundTop: number, maxArea = Infinity): Region | null {
   const base = regionAt(env, groundTop)
   const covMax = budget.coverageMax(gfaTarget)
   const plantMin = budget.permeableMin(gfaTarget)
   return fitFootprint(base, (f) => {
     const a = area(f)
-    return a <= covMax + 1e-6 && site.landArea - a >= budget.openSpaceMin(gfaTarget) - 1e-6 && plantedArea(site, f, env.params.regime) >= plantMin - 1e-6
+    return a <= Math.min(covMax, maxArea) + 1e-6 && site.landArea - a >= budget.openSpaceMin(gfaTarget) - 1e-6 && plantedArea(site, f, env.params.regime) >= plantMin - 1e-6
   })
 }
 
@@ -218,7 +221,7 @@ function claimsFor(site: Site, floors: Floor[], regime: Regime): Claims {
     height: floors.length ? floors[floors.length - 1].z1 : 0,
     coverage,
     openSpace: site.landArea - coverage,
-    planted: ground ? plantedArea(site, ground.region, regime) : 0,
+    planted: ground ? plantedArea(site, ground.region, regime) : site.landArea,
     byUse,
     parkingSpaces: Math.floor((byUse.parking ?? 0) / PARKING.areaPerSpace),
     parkingNeeded: parkingSpacesFor(site.buildingType, main),
@@ -323,7 +326,10 @@ function designA(x: DesignInputs): Design {
   const mainUse = MAIN_USE[site.buildingType]
   const name = 'A · Mid-rise block'
   const idea = 'Under 23 m and 10,000 m², so the lighter setbacks apply. Parking on the lower floors.'
-  const fp = footprintFor(site, env, budget, budget.gfaMax, STOREY.podium)
+  // On a big plot the full footprint would spend the whole budget on one or two floors: spread it over the floors
+  // that fit under 23 m (ground floor plus main floors).
+  const nMax = 1 + Math.floor((HIGH_RISE_HEIGHT.value - 0.01 - STOREY.podium) / MAIN_H[mainUse])
+  const fp = footprintFor(site, env, budget, budget.gfaMax, STOREY.podium, budget.gfaMax / nMax)
   if (!fp) return make(site, 'A', name, idea, 'mid', [], [], 'The mid-rise footprint is too small once setbacks and open space are taken.')
   const floors = stackWithParking(site, env, { ground: 'parking', footprint: fp, mainUse, mainH: MAIN_H[mainUse], gfaCap: budget.gfaMax, mainCap: mainUseCap(site), retailCap: retailCap(site) })
   return make(site, 'A', name, idea, 'mid', floors, ['Ground floor: parking and lobby.'])
@@ -364,7 +370,7 @@ function designB(x: DesignInputs): Design {
   const name = 'B · Podium + tower'
   const idea = `A podium with a ~${FLOOR_PLATE[site.buildingType].toLocaleString()} m² tower set back from the road, where the height plane allows the most height.`
   const road = mainRoad(site)
-  const fp = footprintFor(site, env, budget, budget.gfaMax, STOREY.podium)
+  const fp = footprintFor(site, env, budget, budget.gfaMax, STOREY.podium, budget.gfaMax / MIN_HIGH_FLOORS)
   if (!fp || !road) return make(site, 'B', name, idea, 'high', [], [], 'No high-rise footprint fits.')
   const mainH = MAIN_H[mainUse]
   const plate = FLOOR_PLATE[site.buildingType]
@@ -408,7 +414,7 @@ function designC(x: DesignInputs): Design {
   const mainUse = MAIN_USE[site.buildingType]
   const name = 'C · Slab'
   const idea = 'Every floor fills the footprint: fewer, larger floors and the lowest height for the floor area.'
-  const fp = footprintFor(site, env, budget, budget.gfaMax, STOREY.podium)
+  const fp = footprintFor(site, env, budget, budget.gfaMax, STOREY.podium, budget.gfaMax / MIN_HIGH_FLOORS)
   if (!fp) return make(site, 'C', name, idea, 'high', [], [], 'No high-rise footprint fits.')
   const floors = stackWithParking(site, env, { ground: 'retail', footprint: fp, mainUse, mainH: MAIN_H[mainUse], gfaCap: budget.gfaMax, mainCap: mainUseCap(site), retailCap: retailCap(site) })
   const notes = [floors[0]?.use === 'lobby' ? 'Ground floor: lobby (retail here would need a wider road, cl. 17(9)).' : 'Ground floor: retail and lobby.']

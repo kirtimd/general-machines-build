@@ -40,6 +40,7 @@ const CASES: { name: string; pts: [number, number][]; edges: EdgeSpec[] }[] = [
     pts: [[0, 0], [60, 0], [60, 30], [30, 30], [30, 60], [0, 60]],
     edges: [{ kind: 'road', width: 16 }, ...P(4), { kind: 'road', width: 10 }],
   },
+  { name: '170 × 175 big plot, 12 m road', pts: [[0, 0], [170, 0], [170, 175], [0, 175]], edges: withRoad(4, 0, 12) },
   { name: 'irregular pentagon, 12 m road', pts: [[0, 0], [55, -5], [62, 38], [25, 58], [-6, 30]], edges: withRoad(5, 0, 12) },
 ]
 
@@ -58,6 +59,18 @@ describe('designs pass their own checklists', () => {
       })
     }
   }
+})
+
+describe('designs are buildings, not sheds', () => {
+  it('on a big plot every design has floors of its main use above the podium', () => {
+    for (const type of ['condo', 'office', 'hotel'] as BuildingType[]) {
+      const { designs } = run([[0, 0], [170, 0], [170, 175], [0, 175]], withRoad(4, 0, 12), type)
+      for (const d of designs) {
+        const main = d.floors.filter((f) => f.use !== 'parking' && f.use !== 'retail' && f.use !== 'lobby')
+        expect(main.length, `${type} ${d.id}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
 })
 
 describe('the checklist catches a generator that lies (D8)', () => {
