@@ -1,0 +1,105 @@
+// Headless smoke test: load the app, draw a plot by clicking, capture console errors and screenshots.
+// Usage: node scripts/browser-check.mjs [url] [outDir]
+// Needs Google Chrome installed and Node >= 22 (built-in WebSocket).
+import { spawn } from 'node:child_process'
+import { mkdirSync, writeFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const url = process.argv[2] ?? 'http://localhost:5173/'
+const outDir = process.argv[3] ?? join(tmpdir(), 'browser-check')
+mkdirSync(outDir, { recursive: true })
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const port = 9333
+const W = 1440, H = 900
+
+const chrome = spawn(CHROME, [
+  '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'chrome-'))}`,
+  `--window-size=${W},${H}`, '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--no-first-run', 'about:blank',
+], { stdio: 'ignore' })
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let ws, seq = 0
+const pending = new Map()
+const logs = []
+
+async function connect() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+      const page = targets.find((t) => t.type === 'page')
+      if (page) return page.webSocketDebuggerUrl
+    } catch { /* not up yet */ }
+    await sleep(200)
+  }
+  throw new Error('chrome did not start')
+}
+
+function send(method, params = {}) {
+  const id = ++seq
+  ws.send(JSON.stringify({ id, method, params }))
+  return new Promise((res, rej) => pending.set(id, { res, rej }))
+}
+
+async function shot(name) {
+  const { data } = await send('Page.captureScreenshot', { format: 'png' })
+  const p = join(outDir, `${name}.png`)
+  writeFileSync(p, Buffer.from(data, 'base64'))
+  console.log('screenshot', p)
+}
+
+async function click(x, y, clickCount = 1) {
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+    await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount })
+    await sleep(60)
+  }
+}
+
+async function evaluate(expression) {
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+  return r.result?.value
+}
+
+try {
+  ws = new WebSocket(await connect())
+  await new Promise((r) => ws.addEventListener('open', r))
+  ws.addEventListener('message', (ev) => {
+    const m = JSON.parse(ev.data)
+    if (m.id && pending.has(m.id)) {
+      const { res, rej } = pending.get(m.id)
+      pending.delete(m.id)
+      m.error ? rej(new Error(m.error.message)) : res(m.result)
+    } else if (m.method === 'Runtime.consoleAPICalled') {
+      logs.push(`[${m.params.type}] ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`)
+    } else if (m.method === 'Runtime.exceptionThrown') {
+      logs.push(`[exception] ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`)
+    }
+  })
+  await send('Runtime.enable')
+  await send('Page.enable')
+  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false })
+  await send('Page.navigate', { url })
+  await sleep(8000)
+  await shot('01-loaded')
+
+  // Click "Draw plot", then a quadrilateral in the middle of the map area.
+  const btn = await evaluate(`(() => { const b=[...document.querySelectorAll('button')].find(b=>/Draw plot/.test(b.textContent)); if(!b) return null; const r=b.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2] })()`)
+  console.log('draw button at', btn)
+  if (btn) {
+    await click(btn[0], btn[1])
+    await sleep(300)
+    const pts = [[640, 420], [760, 400], [790, 520], [650, 540]]
+    for (const [x, y] of pts) await click(x, y)
+    await click(pts[0][0], pts[0][1]) // close on first point
+    await sleep(1500)
+    await shot('02-drawn')
+    const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText`)
+    console.log('--- results panel ---\n' + panel)
+  }
+} catch (e) {
+  console.error('check failed:', e)
+} finally {
+  console.log('--- console ---\n' + (logs.join('\n') || '(none)'))
+  ws?.close()
+  chrome.kill()
+}

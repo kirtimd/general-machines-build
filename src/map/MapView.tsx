@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import {
   TerraDraw,
@@ -9,6 +10,10 @@ import {
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
 import { useStore, type LngLat } from '../state/store'
+
+// MapLibre 6 finds its worker relative to its own module URL, which breaks once Vite bundles it.
+// Point it at the worker file explicitly; Vite emits it as an asset in dev and in the build.
+maplibregl.setWorkerUrl(maplibreWorkerUrl)
 
 /** Centre of the largest ย.10 polygon (Asok / Sukhumvit / Phetchaburi), from zone-recommendation.md §5. */
 export const DEMO_CENTER: LngLat = [100.5705, 13.7424]
@@ -59,8 +64,8 @@ export function MapView({ onReady }: { onReady?: (h: MapHandle) => void }) {
       }
 
       map.addSource('y10', { type: 'geojson', data: '/data/y10.geojson' })
-      map.addLayer({ id: 'y10-fill', type: 'fill', source: 'y10', paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.08 } })
-      map.addLayer({ id: 'y10-line', type: 'line', source: 'y10', paint: { 'line-color': '#d97706', 'line-width': 1.5, 'line-dasharray': [3, 2] } })
+      map.addLayer({ id: 'y10-fill', type: 'fill', source: 'y10', paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.16 } })
+      map.addLayer({ id: 'y10-line', type: 'line', source: 'y10', paint: { 'line-color': '#d97706', 'line-width': 2.5, 'line-dasharray': [3, 2] } })
 
       draw = new TerraDraw({
         adapter: new TerraDrawMapLibreGLAdapter({ map }),
