@@ -13,3 +13,7 @@ __pycache__/
 node_modules/
 .env
 .env.*
+
+# Build
+dist/
+*.local
