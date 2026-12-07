@@ -1,3 +1,7 @@
+# Assignment brief from the General Machines MCP server: kept locally, not published.
+# It describes a live client project, and the brief doesn't say it may be shared.
+BRIEF.md
+
 # Third-party ASA consolidations: fetched and verified by research/fetch_sources.py, not redistributed
 research/sources/*_asa*.pdf
 research/sources/*_asa*.txt
