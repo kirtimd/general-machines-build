@@ -1,0 +1,670 @@
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/dev/general-machines-build
+
+
+❯ i've just completed the initial research portion of the hiring assigment      
+  build. See BRIEF.md for the problem                                           
+    statement. We've stated the preliminary assumptions and decided on the zone 
+  and building types. See research/ .                                           
+    Next, in this session, let's verify the numbers stated for ย.10 and the     
+  fallback ย.9 in zone-recommendation.md using the original source. Also, make  
+  sure all sources are cited.                                                   
+  ⎿  ⧉ Selected 1 line from research/zone-recommendation.md in Visual Studio 
+     Code
+
+  Searched for 1 pattern, read 1 file, listed 1 directory, ran 2 shell commands (ctrl+o to expand)
+
+⏺ Checking the plan text now. So far, every ย.9 and ย.10 FAR/OSR figure and road
+  gate matches the source. Next I'm checking the bonus clauses and the MR 33 /
+  MR 55 / ordinance figures.
+
+  Searched for 1 pattern, ran 7 shell commands (ctrl+o to expand)
+
+⏺ I've checked every building-control figure against MR 33, MR 55 and the
+  ordinance, and they all match. Last step is spot-checking the citations for
+  the zones we ruled out (ย.5–ย.8, พ.5).
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Verification is done. Every ย.10 and ย.9 number matches the source text. I
+  found a few gaps in context and citations, and I'm writing those into the file
+  now.
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Write(research/zone-recommendation.md)
+  ⎿  Added 121 lines, removed 47 lines
+       5  - The building type is open: condo isn't required.
+       6  - The zone should let a demo show the tool reacting to differen
+          t plot shapes and to rule changes.
+       7 
+       8 -Sources: `bangkok-rules.md` (rules), `ordinance-vs-mr55.md` (bu
+         -ilding control), `assumptions.md`. Zone numbers are from the 20
+         -13 plan (`sources/bkk-comprehensive-plan-2556_royal-gazette.txt
+         -`).                                                            
+       8 +**Sources.** Background notes: `bangkok-rules.md` (rules), `ord
+         +inance-vs-mr55.md` (building control), `assumptions.md`. Every 
+         +number below is cited to the legal text itself. `Lnnn` is a lin
+         +e in the extracted `.txt` copy in `sources/`; retrieval, hashes
+         + and how to re-fetch are in `sources/MANIFEST.md`.             
+       9 
+      10 +| Short name | Instrument | File (`sources/`) | Original |     
+      11 +|---|---|---|---|                                              
+      12 +| **Plan** | Bangkok Comprehensive Plan MR 2556 (2013), Royal G
+         +azette vol. 130, part 41 ก, 16 May 2013 | `bkk-comprehensive-pl
+         +an-2556_royal-gazette.txt` | https://download.asa.or.th/03media
+         +/04law/cpa/mr56-bma.pdf |                                      
+      13 +| **MR 33** | Ministerial Regulation 33 (2535), ASA consolidati
+         +on to MR 69 | `mr33-2535_asa-consolidated.txt` | https://downlo
+         +ad.asa.or.th/03media/04law/cba/mr/mr35-33-upd69.pdf |          
+      14 +| **MR 55** | Ministerial Regulation 55 (2543), ASA consolidati
+         +on to MR 68 | `mr55-2543_asa-consolidated.txt` | https://downlo
+         +ad.asa.or.th/03media/04law/cba/mr/mr43-55-upd68.pdf |          
+      15 +| **Ord.** | Bangkok Building Control Ordinance 2544, ASA copy 
+         +| `bkk-building-control-ordinance-2544_asa.txt` | https://downl
+         +oad.asa.or.th/03media/04law/cba/bb/bb44-03.pdf |               
+      16 +                                                               
+      17 +A bare `Lnnn` means a line in the Plan. Markers follow `bangkok
+         +-rules.md`:                                                    
+      18 +- **[P]** primary text, read directly;                         
+      19 +- **[S]** secondary source;                                    
+      20 +- **[I]** my own inference or arithmetic.                      
+      21 +                                                               
+      22  ---
+      23 
+      24  > **Decision (2026-12-06): ย.10.** The candidate's reasons:
+     ...
+       29  >
+       30  > **Building types (decided 2026-12-06): condo, office, hotel.
+           ** Retail only as a podium use within these.
+       31 
+       20 -## Recommendation: **ย.10** (very-high-density residential, cl
+          -ause 17), with ย.9 as the fallback                            
+       32 +## Recommendation: **ย.10** (very-high-density residential, Pl
+          +an cl. 17, L1433), with ย.9 as the fallback                   
+       33 
+       34  ### Why ย.10
+       35 
+       36  **1. Every number we need is stated, and the stated limits agr
+           ee** [P]
+       25 -- FAR **8 : 1** and OSR **≥ 4% of GFA**, half of it permeable 
+          -(cl. 17(1)–(2), L1518–1525).                                  
+       26 -- The FAR bonus cap is +20% (cl. 57) → max FAR **9.6**. That s
+          -tays under MR 33's FAR ceiling of **10** (cl. 5, `mr33…txt` L1
+          -05). The zone and building control don't contradict each other
+          - even with a bonus.                                           
+       27 -- By contrast, **พ.5** allows FAR 10 + 20% = 12, which collide
+          -s with MR 33's cap of 10. That is a real conflict, so I've exc
+          -luded it.                                                     
+       28 -- No condo size cap. Condo, office, hotel and retail are all a
+          -llowed, with clear road-width gates (next point).             
+       37 +- FAR **8 : 1** (Plan cl. 17(1), L1518–1520).                 
+       38 +- OSR **≥ 4% of GFA**, and at least half of that open space pe
+          +rmeable for planting (cl. 17(2), L1521–1525).                 
+       39 +- The FAR bonus cap is +20% for all bonuses combined (Plan cl.
+          + 57, L3192–3193) → max FAR **8 × 1.2 = 9.6** [I].             
+       40 +  - That stays under MR 33's FAR ceiling of **10** for high-ri
+          +se and extra-large buildings (MR 33 cl. 5, L105–111).         
+       41 +  - So the zone and building control don't contradict each oth
+          +er, even with a bonus.                                        
+       42 +- By contrast, **พ.5** allows FAR 10 (Plan cl. 22(1), L2043) +
+          + 20% = 12, which collides with MR 33's cap of 10. That is a re
+          +al conflict, so I've excluded it.                             
+       43 +- No condo size cap: อาคารอยู่อาศัยรวม (multi-family residential)
+          + doesn't appear in ย.10's prohibited-use list (cl. 17, L1435–1
+          +516).                                                         
+       44 +- Condo, office, hotel and retail are all allowed, with clear 
+          +road-width gates (next point).                                
+       45 
+       30 -**2. The zone's road gates are single clear thresholds** [P, c
+          -l. 17 use list, L1433–1517]                                   
+       46 +**2. The zone's road gates are single clear thresholds** [P, c
+          +l. 17 use list, L1435–1516]                                   
+       47 
+       48 +The road measure is right-of-way width (เขตทาง; see A6 in `ass
+          +umptions.md`). In every gate the station alternative is "withi
+          +n 500 m of the area around a mass-transit station".           
+       49 +                                                              
+       50  | Use | Allowed outright | Needs ROW ≥ 12 m **or** ≤ 500 m fro
+           m a station | Needs ROW ≥ 16 m **or** ≤ 500 m from a station |
+       51  |---|---|---|---|
+       52  | Condo (อาคารอยู่อาศัยรวม) | any size | n/a | n/a |
+       35 -| Hotel | ≤ 80 rooms | > 80 rooms (17(8)) | n/a |             
+       36 -| Retail (พาณิชยกรรม) | ≤ 5,000 m² | 5,000–10,000 m² (17(9)(ก))
+          - | > 10,000 m² (17(9)(ข)) |                                   
+       37 -| Office | ≤ 10,000 m² | > 10,000 m² (17(10)) | n/a |         
+       53 +| Hotel | ≤ 80 rooms | > 80 rooms (17(8), L1462–1464) | n/a | 
+       54 +| Retail (พาณิชยกรรม) | ≤ 5,000 m² | 5,000–10,000 m² (17(9)(ก),
+          + L1465–1469) | > 10,000 m² (17(9)(ข), L1471–1473) |           
+       55 +| Office | ≤ 10,000 m² | > 10,000 m² (17(10), L1474–1476) | n/
+          +a |                                                           
+       56 
+       39 -**3. Changing the road visibly changes the result at almost ev
+          -ery step.** The zone gates above combine with building control
+          - (MR 55, the ordinance and MR 33) [P]:                        
+       57 +**3. Changing the road visibly changes the result at almost ev
+          +ery step.** The zone gates above combine with building control
+          + (MR 55, the Ord. and MR 33) [P]:                             
+       58 
+       41 -| ROW width | What changes |                                  
+       42 -|---|---|                                                     
+       43 -| < 6 m | Building line 3 m from the centreline |             
+       44 -| < 10 m | Building line 6 m from the centreline. **No high-ri
+          -se (≥ 23 m) and nothing ≥ 10,000 m²** (MR 33 cl. 2), so the de
+          -sign is capped low whatever the FAR |                         
+       45 -| ≥ 10 m | High-rise unlocked up to 30,000 m². Building line W
+          -/10 |                                                         
+       46 -| ≥ 12 m | Hotel > 80 rooms, retail 5–10k m² and office > 10k 
+          -m² unlocked |                                                 
+       47 -| ≥ 16 m | Retail > 10k m² unlocked |                         
+       48 -| ≥ 18 m | GFA > 30,000 m² unlocked (MR 33 cl. 2) |           
+       49 -| > 20 m | Building line drops to 2 m. Plus a wider road alway
+          -s raises the height plane (2 × distance) |                    
+       59 +| ROW width | What changes | Source |                         
+       60 +|---|---|---|                                                 
+       61 +| < 6 m | Building line 3 m from the centreline | Ord. cl. 50 
+          +para 1, L592–594; MR 55 cl. 41 para 1, L488–489 |             
+       62 +| < 10 m | Building line 6 m from the centreline | Ord. cl. 50
+          +(1), L598–599; MR 55 cl. 41(1) |                              
+       63 +| < 10 m | **No high-rise (≥ 23 m) and nothing ≥ 10,000 m²**, 
+          +so the design is capped low whatever the FAR | MR 33 cl. 2, L7
+          +8–81; definitions in cl. 1, L16 and L20–22 |                  
+       64 +| ≥ 10 m | High-rise unlocked up to 30,000 m² | MR 33 cl. 2 pa
+          +ra 1, L79–81 |                                                
+       65 +| 10–20 m | Building line W/10 from the ROW edge | Ord. cl. 50
+          +(2), L600–601; MR 55 cl. 41(2) |                              
+       66 +| ≥ 12 m | Hotel > 80 rooms, retail 5–10k m² and office > 10k 
+          +m² unlocked | Plan cl. 17(8)–(10) (table above) |             
+       67 +| ≥ 16 m | Retail > 10k m² unlocked | Plan cl. 17(9)(ข) |     
+       68 +| ≥ 18 m | GFA > 30,000 m² unlocked | MR 33 cl. 2 para 2, L83–
+          +85 |                                                          
+       69 +| > 20 m | Building line drops to 2 m | Ord. cl. 50(3), L602–6
+          +03; MR 55 cl. 41(3) |                                         
+       70 +| any | A wider road always raises the height plane: H ≤ 2 × t
+          +he distance to the far side of the nearest road | Ord. cl. 49,
+          + L584–585; MR 55 cl. 44, L521–522 |                           
+       71 
+       72 +Two notes on these rows:                                      
+       73 +- MR 33 cl. 2 also needs **≥ 12 m of plot frontage** on that r
+          +oad. The road must run continuously to another public road of 
+          +the same width class, and a 12 m-wide clear access must reach 
+          +the building (L79–88). The tool should check frontage and trea
+          +t the connection as a declared input.                         
+       74 +- The plan's gates are worded as right-of-way (เขตทาง). Buildi
+          +ng control says "width" (ความกว้าง). Both are treated as ROW (A
+          +6).                                                           
+       75 +                                                              
+       76  **4. Changing the plot visibly changes the result** [I, arithm
+           etic from the rules above]
+       77  - **Size:**
+       53 -  - At full FAR, a plot ≥ **1,250 m²** crosses 10,000 m², so M
+          -R 33's 6 m all-round setback and fire road apply.             
+       54 -  - Above **3,750 m²** it crosses 30,000 m² and needs an 18 m 
+          -road.                                                         
+       78 +  - At full FAR, a plot ≥ 10,000 / 8 = **1,250 m²** reaches 10
+          +,000 m², the extra-large threshold. MR 33 then applies: a 6 m 
+          +setback from every boundary and road (cl. 4, L100–103) and a 6
+          + m fire road around the building (cl. 3, L90–92).             
+       79 +  - Above 30,000 / 8 = **3,750 m²** the GFA passes 30,000 m², 
+          +which needs an 18 m road (MR 33 cl. 2 para 2).                
+       80    - Small plots therefore face a real choice: a low-rise desig
+           n under 23 m and 10,000 m², or a skinny tower with 6 m setback
+           s.
+       56 -- **Building type changes open space:**                       
+       57 -  - Condo: max(30% of land, 4% × GFA). The OSR term takes over
+          - above FAR 7.5, so the crossover is visible as FAR is pushed u
+          -p.                                                            
+       81 +- **Building type changes open space** [P]:                   
+       82 +  - The land-based rule is the Ord. cl. 52(1)–(2), L607–610, r
+          +epeated for high-rise and extra-large buildings in MR 33 cl. 6
+          +, L113–121. The zone OSR is Plan cl. 17(2).                   
+       83 +  - Condo: max(30% of land, 4% × GFA). The OSR term takes over
+          + above FAR 0.30 / 0.04 = **7.5** [I], so the crossover shows a
+          +s FAR is pushed up.                                           
+       84    - Hotel and office: max(10% of land, 4% × GFA). Much more fo
+           otprint is allowed.
+       59 -  - Hotels are "public buildings" (ordinance def. 109), so the
+          - park bonus (cl. 53) and the station-parking bonus (cl. 54) un
+          -lock for hotels but **not** for condos or offices.            
+       85 +  - ⚠️ **Hotel open space is open to interpretation** [I]. Bot
+          +h the Ord. cl. 52(2) and MR 33 cl. 6(2) switch a non-residenti
+          +al building to 30% "if it is also used for living in". The Ord
+          +. defines อาคารอยู่อาศัย (residential building) as one people liv
+          +e in "permanently **or temporarily**" (def. 112, L265–266). Re
+          +ad that way, a hotel could need 30%. The Ord. also lists hotel
+          +s explicitly as public buildings (def. 109, L255–258). **Worki
+          +ng call:** hotel = 10%. State the assumption in the UI and add
+          + a toggle.                                                    
+       86 +  - Hotels are public buildings (Ord. def. 109, L255–258, whic
+          +h names โรงแรม). Condos and offices are not, though the def. 1
+          +09 list ends "etc." [I]. So two bonuses unlock for hotels only
+          +:                                                             
+       87 +    - the park bonus: public buildings in ย.8–ย.10 and พ.2–พ.5
+          + (Plan cl. 53, L3141–3145);                                   
+       88 +    - the station-parking bonus (Plan cl. 54, L3155–3161).    
+       89 +  - Condos and offices can still reach the same +20% another w
+          +ay:                                                           
+       90 +    - rainwater retention (cl. 55, L3164–3168) or green-buildi
+          +ng certification (cl. 56, L3169–3180);                        
+       91 +    - condos also have affordable housing (cl. 52, L3130–3133)
+          +.                                                             
+       92 +    - So the cap is the same for every type. Only the routes t
+          +o it differ.                                                  
+       93  - **Shape:** the setback offsets and the 2× road plane follow
+           the real outline, so irregular plots produce visibly irregular
+            envelopes. Demo shapes:
+       94    1. **Square plot on a soi** (side street; e.g. 40 × 40 m, 12
+            m ROW): the height plane cuts the front, so the mass steps ba
+           ck.
+       95    2. **Narrow, deep plot** (20 × 80 m): 6 m setbacks leave an
+           8 m strip, so a tower barely works and the low-rise option win
+           s.
+       63 -  3. **Irregular corner plot on two roads:** corner splay, set
+          -backs from two roads, and the plane follows the nearest road. 
+       96 +  3. **Irregular corner plot on two roads:** setbacks from bot
+          +h roads, and the plane follows the nearest road (A8). The 4 m 
+          +corner splay applies only where the roads are 3–8 m wide and t
+          +he corner is < 135° (Ord. cl. 51, L604–606), so pick road widt
+          +hs that trigger it if the splay should show.                  
+       97    4. **Large plot** (> 3,750 m²) on a 12 m road: GFA is capped
+            at 30,000 m², below FAR 8, and the checklist explains why.
+       65 -  5. Optional: **a plot backing onto a khlong:** waterway setb
+          -ack of 3 or 6 m.                                              
+       98 +  5. Optional: **a plot backing onto a khlong** (canal): 3 m w
+          +aterway setback if the waterway is < 10 m wide, 6 m if ≥ 10 m 
+          +(MR 55 cl. 42, L506–509).                                     
+       99 
+       67 -**5. A real site with dense 3D context** [P/S]                
+       68 -- ย.10 is 13 polygons, about 13 km² (KNS extract).            
+       69 -- The largest polygon (~285 ha, centroid 13.7424 N, 100.5705 E
+          -) is within 1.2 km of **MRT Sukhumvit and MRT Phetchaburi** (O
+          -SM Overpass, 2026-12-06). That puts it in the Asok / Sukhumvit
+          - / Phetchaburi high-rise area: dense surroundings, and real st
+          -ations for the 500 m rule.                                    
+      100 +**5. A real site with dense 3D context** [S/I]                
+      101 +- ย.10 is 13 polygons, about 13 km². This was computed from th
+          +e KNS.MAP extract `public/data/bkk-zoning-current.geojson`, ht
+          +tps://github.com/Kanesuan/KNS.MAP, itself taken from the BMA's
+          + `DOL/LupDolWms` service (A5). [S]                            
+      102 +- The largest polygon (~285 ha, centroid 13.7424 N, 100.5705 E
+          +) is within 1.2 km of **MRT Sukhumvit and MRT Phetchaburi**. S
+          +tation positions came from OpenStreetMap via the Overpass API 
+          +(https://overpass-api.de), queried 2026-12-06. [S]            
+      103 +- That puts it in the Asok / Sukhumvit / Phetchaburi high-rise
+          + area: dense surroundings, and real stations for the 500 m rul
+          +e.                                                            
+      104  - ⚠️ Confirm the exact demo plot on the official map before sh
+           owing a client. The KNS polygons are simplified (A5).
+      105 
+      106  ### Risks with ย.10
+      107  - Station proximity unlocks the same gates as road width. That
+            needs platform geometry (A10). If OSM platforms are patchy ne
+           ar the site, it falls back to the station node, marked approxi
+           mate.
+      108  - The polygons are simplified, so pick a demo plot well inside
+            the zone.
+      109 +- Hotel open space is open to interpretation (10% or 30%; see 
+          +§4).                                                          
+      110 
+      111  ---
+      112 
+       78 -## Fallback: **ย.9** (clause 16)                              
+       79 -- Same structure: FAR **7**, OSR **4.5%**; bonus to 8.4 (< 10,
+          - no conflict). No condo cap.                                  
+       80 -- Gates [P, L1341–1424]:                                      
+       81 -  - hotel > 80 rooms needs ROW ≥ 12 m;                        
+       82 -  - retail 5–10k m² needs 12 m, > 10k m² needs 16 m;          
+       83 -  - office > 10k m² needs **16 m** (12 m in ย.10).            
+       84 -- Much larger area: 30 polygons, about 51 km². That gives more
+          - choice of demo site (e.g. a ~301 ha polygon near **MRT Phra R
+          -am 9 / Thailand Cultural Centre**). Less dense 3D context than
+          - ย.10.                                                        
+       85 -- The thresholds shift: 10,000 m² at a plot of ≈ 1,429 m²; 30,
+          -000 m² at ≈ 4,286 m²; OSR overtakes 30% of land above FAR 6.67
+          -.                                                             
+      113 +## Fallback: **ย.9** (Plan cl. 16, L1341)                     
+      114 +- Same structure:                                             
+      115 +  - FAR **7** (cl. 16(1), L1425–1427);                        
+      116 +  - OSR **4.5%** of GFA, at least half of it permeable (cl. 16
+          +(2), L1428–1432);                                             
+      117 +  - bonus to 7 × 1.2 = 8.4 (cl. 57), which is < 10, so no conf
+          +lict with MR 33 cl. 5.                                        
+      118 +- No condo cap: อาคารอยู่อาศัยรวม isn't in the prohibited-use lis
+          +t (L1343–1424).                                               
+      119 +- Gates [P]. Each can also be met by being ≤ 500 m from a stat
+          +ion:                                                          
+      120 +  - hotel > 80 rooms needs ROW ≥ 12 m (16(8), L1362–1364);    
+      121 +  - retail 5–10k m² needs 12 m (16(9)(ก), L1367–1369), > 10k m
+          +² needs 16 m (16(9)(ข), L1371–1373);                          
+      122 +  - office > 10k m² needs **16 m** (16(10), L1374–1376). ย.10 
+          +needs only 12 m.                                              
+      123 +- Much larger area: 30 polygons, about 51 km² (KNS extract, as
+          + above). That gives more choice of demo site (e.g. a ~301 ha p
+          +olygon near **MRT Phra Ram 9 / Thailand Cultural Centre**; OSM
+          + Overpass, 2026-12-06) [S]. Less dense 3D context than ย.10.  
+      124 +- The thresholds shift [I]:                                   
+      125 +  - 10,000 m² at a plot of 10,000 / 7 ≈ 1,429 m²;             
+      126 +  - 30,000 m² at ≈ 4,286 m²;                                  
+      127 +  - OSR overtakes 30% of land above FAR 0.30 / 0.045 ≈ 6.67.  
+      128 
+      129  ## Considered and not recommended
+      130 
+      131  | Zone | Reason |
+      132  |---|---|
+       91 -| **พ.5** (FAR 10, OSR 3%) | The FAR bonus (to 12) contradicts
+          - MR 33's FAR ≤ 10 cap: the instruments disagree |             
+       92 -| **ย.8** (FAR 6, OSR 5%) | 5% × 6 = 30%, exactly the 30%-of-l
+          -and rule, so the open-space crossover never shows. Office > 10
+          -,000 m² is prohibited outright, and offices need a 4-tier road
+          - ladder (15(12), L1221ff). Fine, but more clutter for the demo
+          - |                                                            
+       93 -| **ย.5–ย.7** (FAR 4–5) | Condo > 10,000 m² needs a road ≥ 30 
+          -m or a station (L856, L1002, L1129). Few roads qualify, and th
+          -e station path relies on platform data, so the demo leans on t
+          -he least certain input. Lower FAR also means less dramatic 3D 
+          -|                                                             
+       94 -| **ย.1–ย.4** | Condos largely prohibited or capped (1,000–10,
+          -000 m²); low intensity |                                      
+       95 -| **พ.1–พ.3** | Condo capped at 5,000 m² (L1558, L1663, L1785)
+          -; I didn't fully read the exception text ⚠️ |                 
+       96 -| **ศ.1–ศ.2** | Conservation zones (Rattanakosin and similar) 
+          -have extra height and appearance controls outside this plan te
+          -xt, so the risk of hidden rules is high |                     
+      133 +| **พ.5** (FAR 10, OSR 3%: cl. 22(1)–(2), L2043, L2046) | The 
+          +FAR bonus (to 12, cl. 57) contradicts MR 33's FAR ≤ 10 cap (cl
+          +. 5, L105): the instruments disagree |                        
+      134 +| **ย.8** (FAR 6, OSR 5%: cl. 15(1)–(2), L1326, L1329) | 5% × 
+          +6 = 30%, exactly the 30%-of-land rule, so the open-space cross
+          +over never shows [I]. Offices face a 4-tier road ladder (15(12
+          +), L1266ff) up to 10,000 m², with nothing allowed above that. 
+          +Fine, but more clutter for the demo |                         
+      135 +| **ย.5–ย.7** (FAR 4–5) | Condo > 10,000 m² needs a road ≥ 30 
+          +m or a station (L856–860, L1002–1007, L1129–1131). Few roads q
+          +ualify, and the station path relies on platform data, so the d
+          +emo leans on the least certain input. Lower FAR also means les
+          +s dramatic 3D |                                               
+      136 +| **ย.1–ย.4** | Condos largely prohibited or capped (1,000–10,
+          +000 m²); low intensity (see `bangkok-rules.md` §1a) |         
+      137 +| **พ.1–พ.3** | Condo capped at 5,000 m² (L1558, L1663, L1785)
+          +. I didn't fully read the exception text after the "เว้นแต่" (ex
+          +cept) at L1663 and L1785 ⚠️ |                                 
+      138 +| **ศ.1–ศ.2** | Conservation zones (Rattanakosin and similar).
+          + [I] Extra height and appearance controls likely sit outside t
+          +his plan text, so the risk of hidden rules is high. Not verifi
+          +ed |                                                          
+      139  | **อ., ก.** | Industrial or rural: not a developer's condo or
+            office case |
+      140 
+      141  ## Building types for the build (decided: condo, office, hotel
+           )
+      142  **Condo, Office, Hotel.** These three change the outcome in di
+           stinct ways:
+      101 -- open space at 30% vs 10% of land;                           
+      102 -- different road gates;                                       
+      103 -- FAR bonus eligibility differs (hotel = public building).    
+      143 +- open space at 30% vs 10% of land (Ord. cl. 52; MR 33 cl. 6);
+      144 +- different road gates (Plan cl. 17(8), 17(10));              
+      145 +- different routes to the FAR bonus (hotel = public building, 
+          +Ord. def. 109; Plan cl. 53–54).                               
+      146 
+      147  Retail can be a podium use within the others rather than a fou
+           rth type.
+      148 +                                                              
+      149 +---                                                           
+      150 +                                                              
+      151 +## Verification log (2026-12-07)                              
+      152 +                                                              
+      153 +The ย.10 and ย.9 numbers were re-checked line by line against 
+          +the Thai text in `sources/`. The building-control numbers they
+          + depend on were checked the same way.                         
+      154 +                                                              
+      155 +| Claim | Result |                                            
+      156 +|---|---|                                                     
+      157 +| ย.10 FAR 8, OSR 4%, 50% of open space permeable | ✅ L1518–1
+          +525 |                                                         
+      158 +| ย.9 FAR 7, OSR 4.5%, 50% permeable | ✅ L1425–1432 |        
+      159 +| ย.10 gates: hotel 80 rooms / 12 m; retail 5k / 12 m, 10k / 1
+          +6 m; office 10k / 12 m; all "or ≤ 500 m from a station" | ✅ L
+          +1462–1476 |                                                   
+      160 +| ย.9 gates: same, except office 10k / **16 m** | ✅ L1362–137
+          +6 |                                                           
+      161 +| No condo cap in ย.9 or ย.10 | ✅ not in either prohibited-us
+          +e list |                                                      
+      162 +| Bonus cap +20% combined (cl. 57); cl. 53 applies to public b
+          +uildings in ย.8–ย.10; cl. 54 to public buildings near stations
+          + | ✅ L3141, L3155, L3192 |                                   
+      163 +| MR 33: FAR ≤ 10, 10 m / 18 m road at 30,000 m², 6 m setback,
+          + 6 m fire road, open space 30% / 10%, high-rise ≥ 23 m, extra-
+          +large ≥ 10,000 m² | ✅ L16, L20–22, L78–121 |                 
+      164 +| Road building line 3 m / 6 m from centreline, W/10, 2 m | ✅
+          + Ord. L592–603 = MR 55 L488–504 |                             
+      165 +| Height plane 2 × distance to the far side of the nearest roa
+          +d | ✅ Ord. L584; MR 55 L521 |                                
+      166 +| Waterway setback 3 m / 6 m | ✅ MR 55 L506–509 |            
+      167 +| Hotel is a public building | ✅ Ord. def. 109, L255–258 |   
+      168 +| Threshold arithmetic (1,250 / 3,750 m²; 1,429 / 4,286 m²; cr
+          +ossovers 7.5 and 6.67) | ✅ recomputed |                      
+      169 +                                                              
+      170 +What changed in this file:                                    
+      171 +- Every figure now carries a clause and a line number.        
+      172 +- Missing gate conditions added: the MR 33 frontage and road-c
+          +onnection requirement, and "or station" in the ย.9 gates.     
+      173 +- The corner-splay condition (roads 3–8 m wide, corner < 135°)
+          + added to demo shape 3.                                       
+      174 +- The hotel open-space question (def. 112) flagged.           
+      175 +- The bonus point clarified: condos and offices can still reac
+          +h +20% via cl. 55 and 56.                                     
+      176 +- The ย.8 office row corrected: the earlier note sounded as if
+          + offices > 10,000 m² were simply banned; in fact a 4-tier road
+          + ladder applies up to 10,000 m² and nothing is allowed above i
+          +t.                                                            
+      177 +- Unsourced claims marked [I].                                
+      178 +                                                              
+      179 +None of these changes the ย.10 decision.                      
+
+⏺ Now I'll confirm the exact line ranges I wrote into the file.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Bash(sed -i '' 's/(def\. 112, L265–266)/(def. 112, L267–268)/'
+      zone-recommendation.md && grep -n "def. 112" zone-recommendation.md && git
+      -C .. diff --stat)
+  ⎿  85:  - ⚠️ **Hotel open space is open to interpretation** [I]. Both the
+      Ord. cl. 52(2) and MR 33 cl. 6(2) switch a non-residential building t
+     o 30% "if it is also used for living in". The Ord. defines อาคารอยู่อาศัย
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated research/zone-recommendation.md +1 -1
+      82    - The land-based rule is the Ord. cl. 52(1)–(2), L607–610, re
+          peated for high-rise and extra-large buildings in MR 33 cl. 6,
+          L113–121. The zone OSR is Plan cl. 17(2).
+      83    - Condo: max(30% of land, 4% × GFA). The OSR term takes over
+          above FAR 0.30 / 0.04 = **7.5** [I], so the crossover shows as
+          FAR is pushed up.
+      84    - Hotel and office: max(10% of land, 4% × GFA). Much more foo
+          tprint is allowed.
+      85 -  - ⚠️ **Hotel open space is open to interpretation** [I]. Both
+         - the Ord. cl. 52(2) and MR 33 cl. 6(2) switch a non-residential
+         - building to 30% "if it is also used for living in". The Ord. d
+         -efines อาคารอยู่อาศัย (residential building) as one people live in
+         - "permanently **or temporarily**" (def. 112, L265–266). Read th
+         -at way, a hotel could need 30%. The Ord. also lists hotels expl
+         -icitly as public buildings (def. 109, L255–258). **Working call
+         -:** hotel = 10%. State the assumption in the UI and add a toggl
+         -e.                                                             
+      85 +  - ⚠️ **Hotel open space is open to interpretation** [I]. Both
+         + the Ord. cl. 52(2) and MR 33 cl. 6(2) switch a non-residential
+         + building to 30% "if it is also used for living in". The Ord. d
+         +efines อาคารอยู่อาศัย (residential building) as one people live in
+         + "permanently **or temporarily**" (def. 112, L267–268). Read th
+         +at way, a hotel could need 30%. The Ord. also lists hotels expl
+         +icitly as public buildings (def. 109, L255–258). **Working call
+         +:** hotel = 10%. State the assumption in the UI and add a toggl
+         +e.                                                             
+      86    - Hotels are public buildings (Ord. def. 109, L255–258, which
+           names โรงแรม). Condos and offices are not, though the def. 109
+           list ends "etc." [I]. So two bonuses unlock for hotels only:
+      87      - the park bonus: public buildings in ย.8–ย.10 and พ.2–พ.5
+          (Plan cl. 53, L3141–3145);
+      88      - the station-parking bonus (Plan cl. 54, L3155–3161).
+
+⏺ I checked the ย.10 and ย.9 numbers in research/zone-recommendation.md against
+  the Thai legal texts in research/sources/, and they all match. None of what I
+  found changes the ย.10 decision. I've updated the file but not committed it.
+
+  What matches
+  - ย.10 (clause 17): FAR 8, open space at least 4% of floor area, with half of
+    it permeable. The road gates match: hotel over 80 rooms needs a 12 m road,
+    retail over 5,000 m² needs 12 m and over 10,000 m² needs 16 m, office over
+    10,000 m² needs 12 m. A site within 500 m of a station meets any of these
+    instead.
+  - ย.9 (clause 16): FAR 7 and open space 4.5%. The road gates are the same,
+    except office over 10,000 m² needs a 16 m road.
+  - Neither zone caps condo size. Condos don't appear in either zone's list of
+    banned uses.
+  - The bonus limit holds. All bonuses together are capped at +20% (clause 57),
+    so ย.10 tops out at 9.6 and ย.9 at 8.4. Both stay under MR 33's limit of 10.
+  - The building-control numbers they depend on also match: the road setbacks,
+    the height limit of twice the distance to the far side of the road, the 6 m
+    setback and 6 m fire road for large or tall buildings, the 10 m and 18 m
+    road requirements, the 30% and 10% open space, the canal setbacks, and
+    hotels counting as "public buildings".
+  - The threshold arithmetic is right: the plot sizes 1,250 / 3,750 m² (ย.10)
+    and 1,429 / 4,286 m² (ย.9), and where the open-space rules cross over (FAR
+    7.5 and 6.67).
+
+  What I added or corrected
+  1. Hotel open space could be read two ways. Hotels need 10% open space, but
+     the rule switches to 30% if the building is also lived in. The ordinance
+     defines a residential building as one lived in "permanently or
+     temporarily", which arguably covers hotels. I've kept 10% as the working
+     call and suggested a toggle in the tool.
+  2. Condos and offices still have routes to the +20% bonus. The park and
+     station-parking bonuses are hotel-only, but rainwater retention and
+     green-building certification work for any building. The earlier wording
+     implied condos and offices got no bonus.
+  3. Missing conditions:
+     - Tall-building access (MR 33): the plot needs at least 12 m of frontage on
+       the road, and that road must connect to another road of the same width
+       class.
+     - "Or within 500 m of a station": added to every ย.9 road gate.
+     - Corner splay: it only applies where both roads are 3–8 m wide and the
+       corner is under 135°. This affects demo shape 3.
+  4. ย.8 office row corrected. Offices follow a 4-step road-width scale up to
+     10,000 m² and are banned above that. The old note read as if large offices
+     were simply banned.
+
+  Citations
+  - Every number now has a clause and line number in the source text, and the
+    file opens with a table of the four legal sources and their original links.
+  - The zone-area and station claims now cite where they came from: the KNS.MAP
+    zoning extract and OpenStreetMap.
+  - Anything that isn't backed by a source is marked as my inference, including
+    the claim about the conservation zones.
+  - I re-checked every line range I cited and fixed one that was wrong
+    (ordinance definition 112 is at lines 267–268).
+  - A verification log at the end of the file records each check and what
+    changed.
+
+  Still open
+  - I didn't verify the size and location figures for the ย.10 and ย.9 zone
+    areas (13 km², 51 km², the station distances). They come from the simplified
+    KNS polygons and OpenStreetMap, not the law itself.
+  - For the commercial zones พ.2 and พ.3, the exceptions to the 5,000 m² condo
+    cap still haven't been read.
+
+  Want me to commit this?
+
+✻ Cooked for 2m 59s · done 12:49 AM
+
+❯ yes, commit                                                                   
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I committed the updated research/zone-recommendation.md to main as 59625c0; it
+  was the only file changed. I haven't pushed it.
+
+✻ Cooked for 6s · done 12:56 AM
+
+※ recap: For the Bangkok zoning tool assignment, I checked the ย.10 and ย.9 numbers against the original legal texts; they all hold, and every source is now cited and committed on main (not pushed). Next is pushing the commit or starting the build. (turn off recaps in /config)
+
+❯ okay. commit this. then i will export this transcript and plan the build in   
+  another session                                                               
+
+  Listed 1 directory, ran 3 shell commands (ctrl+o to expand)
+
+⏺ Answered Claude's questions:
+  ⎿  · The untracked transcript in claude-transcripts/ contains your assignment 
+     access key (line 76), your personal brief PDF link (line 80, which embeds 
+     the key), and your email (lines 52, 62, 78). The brief says to keep the key
+     private, but it also asks for raw, unedited transcripts, and those links 
+     must be viewable by anyone. How should I commit it? → Redact key, link + 
+     email
+
+⏺ Bash(cd /Users/kirtimd/dev/general-machines-build && f=$(ls
+      claude-transcripts/*.txt) && sed -i '' -E
+      's#[REDACTED: personal brief PDF link]…)
+  ⎿  0
+     52:❯ My full name: Kirti Mangalprabha Deepak, email: [REDACTED: email]
+      . Let's
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated claude-transcripts/2026-12-07-005636-we-will-be-working-throug
+     h-a-hiring-assignment-a.txt +5 -5
+      49 
+      50  ✻ Cooked for 10s · done Sunday 10:33 AM
+      51 
+      52 -❯ My full name: Kirti Mangalprabha Deepak, email: [REDACTED: email]
+         -.com . Let's                                                   
+      52 +❯ My full name: Kirti Mangalprabha Deepak, email: [REDACTED: em
+         +ail] . Let's                                                   
+      53    start the assignment
+         
+      54 
+      55  ⏺ Before I start it, the server asks me to show you its warning
+           word for word:
+     ...
+      59 
+      60    I'll start it with:
+      61    - Name: Kirti Mangalprabha Deepak
+      62 -  - Email: [REDACTED: email]. You'll need to submit with this e
+         -xact email.                                                    
+      62 +  - Email: [REDACTED: email]. You'll need to submit with this e
+         +xact email.                                                    
+      63 
+      64    Reply yes and I'll start the clock.
+      65 
+     ...
+      73 
+      74    Deadline: 8 Dec 2026, 05:06 UTC (10:36 IST). About 48 hours f
+          rom now.
+      75 
+      76 -  Access key: [REDACTED: access key]                 
+      76 +  Access key: [REDACTED: access key]                           
+      77    Put it in a password manager now. Every later call needs it,
+          together with
+      78 -  [REDACTED: email]. I didn't save the key to my memory, only t
+         -he deadline and                                                
+      78 +  [REDACTED: email]. I didn't save the key to my memory, only t
+         +he deadline and                                                
+      79    the assignment details. It's also the code in your personal b
+          rief PDF:
+      80 -  [REDACTED: personal brief PDF link]
+         -                                                  
+      80 +  [REDACTED: personal brief PDF link]                          
+      81 
+      82    The brief in short
+      83 
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I committed the first-session transcript to main as e7e630d, with your access
+  key, personal brief PDF link and email replaced by [REDACTED: …] markers.
+  Everything else is verbatim, and the original was never in git history.
+  Nothing is pushed yet.
+
+  Before you export this session's transcript: my searches here printed the same
+  three items, in the tool output just before your redaction choice. So this
+  export will contain them too. Redact the same strings before committing or
+  sharing it, or ask me to do it once it's in claude-transcripts/.
+
+✻ Sautéed for 32s · done 9:11 AM
