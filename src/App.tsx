@@ -4,8 +4,9 @@ import { useStore, type BuildingType } from './state/store'
 import { loadZones, lookupZone, plotAreaM2, SUPPORTED_ZONE, type ZoneResult } from './site/zones'
 import { useEngine } from './engine/useEngine'
 import { PRESETS } from './site/presets'
-import { detectRoadEdges, loadRoads, loadTransit, nearestStation } from './site/roads'
-import { EdgesPanel, edgeLetter } from './ui/EdgesPanel'
+import { CornersPanel } from './ui/CornersPanel'
+import { detectRoadEdges, loadRoads, loadTransit, nearestStation, roadIssues } from './site/roads'
+import { EdgesPanel, cornerName, edgeLetter } from './ui/EdgesPanel'
 import { RulesPanel } from './ui/RulesPanel'
 import { DesignsPanel, useDesignChecks } from './ui/DesignsPanel'
 import type { EngineResult } from './engine/useEngine'
@@ -34,6 +35,20 @@ function useSiteContext() {
       .then((roads) => applyDetectedRoads(version, detectRoadEdges(p, roads)))
       .catch((e) => console.warn('road detection failed', e))
   }, [version, applyDetectedRoads])
+  const setRoadIssues = useStore((s) => s.setRoadIssues)
+  useEffect(() => {
+    if (!plot) {
+      setRoadIssues({ cornersOnRoad: [], crossing: [] })
+      return
+    }
+    let live = true
+    loadRoads()
+      .then((roads) => live && setRoadIssues(roadIssues(plot, roads)))
+      .catch((e) => console.warn('road checks failed', e))
+    return () => {
+      live = false
+    }
+  }, [plot, setRoadIssues])
   useEffect(() => {
     if (!plot) {
       setStation(null)
@@ -82,6 +97,7 @@ function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'info'; child
 function ZonePanel() {
   const plot = useStore((s) => s.plot)
   const pb = useStore((s) => s.plotBuildings)
+  const ri = useStore((s) => s.roadIssues)
   const { result, error } = useZone()
   if (!plot) return <p className="text-sm text-slate-500">Draw a plot on the map to see its zone and the rules that apply.</p>
   if (error) return <p className="text-sm text-rose-700">Could not load zone data: {error}</p>
@@ -111,6 +127,23 @@ function ZonePanel() {
             <Badge tone="info">{fmt(result.boundaryDistanceM ?? 0)} m inside the zone edge</Badge>
           )}
         </div>
+      )}
+      {ri.crossing.length > 0 && (
+        <Badge tone="warn">
+          {ri.crossing.length > 3 ? `${ri.crossing.slice(0, 3).join(', ')} and ${ri.crossing.length - 3} more` : ri.crossing.join(', ')}{' '}
+          {ri.crossing.length > 1 ? 'run' : 'runs'} through the plot. A public road can't be built on: check the boundary.
+        </Badge>
+      )}
+      {(ri.cornersOnRoad.length > 0 || pb.cornersInBuilding.length > 0) && (
+        <Badge tone="warn">
+          {[
+            ri.cornersOnRoad.length ? `Corner ${ri.cornersOnRoad.map((i) => cornerName(i, plot.length)).join(', ')} is on a road` : '',
+            pb.cornersInBuilding.length ? `Corner ${pb.cornersInBuilding.map((i) => cornerName(i, plot.length)).join(', ')} is inside a neighbouring building` : '',
+          ]
+            .filter(Boolean)
+            .join('; ')}
+          . Marked on the map; check against the title deed.
+        </Badge>
       )}
       {pb.cut > 0 && (
         <Badge tone="warn">
@@ -216,6 +249,7 @@ export default function App() {
             <p className="text-xs text-slate-500">
               {drawing ? 'Click each corner; click the first point (or double-click) to close.' : 'Drag corners to edit; drag a midpoint to add a corner.'}
             </p>
+            <CornersPanel map={map} />
           </Section>
           <Section title="Demo plots near Asok">
             <div className="grid grid-cols-2 gap-1.5">

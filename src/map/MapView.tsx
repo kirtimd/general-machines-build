@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { MapboxOverlay } from '@deck.gl/mapbox'
-import { PathLayer, PolygonLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
+import { PathLayer, PolygonLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers'
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers'
 import { COORDINATE_SYSTEM } from '@deck.gl/core'
-import { area as turfArea, bbox as turfBbox, booleanIntersects, featureCollection, intersect, lineString } from '@turf/turf'
+import { area as turfArea, bbox as turfBbox, booleanIntersects, booleanPointInPolygon, featureCollection, intersect, lineString } from '@turf/turf'
 import {
   TerraDraw,
   TerraDrawPolygonMode,
@@ -53,6 +53,8 @@ function ringFromFeature(coords: number[][][]): LngLat[] {
 export interface MapHandle {
   startDrawing: () => void
   clearPlot: () => void
+  /** Move the plot's corners (typed coordinates), keeping its edge settings. */
+  replaceGeometry: (ring: LngLat[]) => boolean
   /** Load a plot (a preset): replaces any plot, sets its edges, and frames the camera on it. */
   loadPlot: (ring: LngLat[], edges?: EdgeSpec[]) => void
 }
@@ -75,10 +77,12 @@ interface PlotBuildingSets {
   /** Cut by the plot boundary: a neighbour's building, or a mis-drawn corner. Shown in red and flagged. */
   cut: Set<string>
   cutEdges: number[]
+  /** Plot corners (vertex indices) that land inside a building the boundary cuts. */
+  cornersInBuilding: number[]
 }
 
 function classifyBuildings(buildings: Building[], plot: LngLat[] | null): PlotBuildingSets {
-  const out: PlotBuildingSets = { onPlot: new Set(), cut: new Set(), cutEdges: [] }
+  const out: PlotBuildingSets = { onPlot: new Set(), cut: new Set(), cutEdges: [], cornersInBuilding: [] }
   if (!plot || plot.length < 3) return out
   const pf = plotFeature(plot)
   const [w, s, e, n] = turfBbox(pf)
@@ -101,6 +105,7 @@ function classifyBuildings(buildings: Building[], plot: LngLat[] | null): PlotBu
     } else {
       out.cut.add(b.properties.id)
       edgeLines.forEach((l, i) => booleanIntersects(l, b) && cutEdges.add(i))
+      plot.forEach((c, i) => booleanPointInPolygon(c, b) && !out.cornersInBuilding.includes(i) && out.cornersInBuilding.push(i))
     }
   }
   out.cutEdges = [...cutEdges].sort((a, b) => a - b)
@@ -122,6 +127,9 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
   const selectedEdge = useStore((s) => s.selectedEdge)
   const selectEdge = useStore((s) => s.selectEdge)
   const regime = useStore((s) => s.regime)
+  const roadIssuesState = useStore((s) => s.roadIssues)
+  const drawing = useStore((s) => s.drawing)
+  const [dragging, setDragging] = useState(false)
   const [context, setContext] = useState<Building[]>([])
   const [contextError, setContextError] = useState<string | null>(null)
   const classesRef = useRef<PlotBuildingSets | null>(null)
@@ -146,7 +154,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       layers: [],
       getTooltip: ({ object }) => {
         const b = object as Building | undefined
-        if (!b?.properties?.s) return null
+        if (!b?.properties?.s || useStore.getState().drawing) return null
         const src = HEIGHT_SOURCES[b.properties.s]
         const c = classesRef.current
         const note = c?.onPlot.has(b.properties.id)
@@ -178,6 +186,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
     map.on('moveend', loadContext)
 
     let draw: TerraDraw | null = null
+    let dragTimer: ReturnType<typeof setTimeout> | undefined
 
     map.on('load', () => {
       // Hide the basemap's own 3D/2D buildings; site context comes from our bundle (phase 1).
@@ -251,6 +260,10 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
 
       d.on('change', (ids, type) => {
         if (type !== 'update' || d.getMode() !== 'select') return
+        // Dragging: fade nearby buildings until the edits pause.
+        setDragging(true)
+        clearTimeout(dragTimer)
+        dragTimer = setTimeout(() => setDragging(false), 700)
         for (const id of ids) syncFromStore(id)
       })
 
@@ -259,6 +272,22 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
         const f = d.getSnapshot()[0]
         if (f?.id !== undefined && d.getMode() === 'select') setTimeout(() => exists(f.id!) && d.selectFeature(f.id!), 0)
       })
+
+      /** Replace the drawn polygon with `ring`; false if terra-draw rejects it (e.g. self-intersecting). */
+      const putPolygon = (ring: LngLat[]): boolean => {
+        const id = crypto.randomUUID()
+        const feature = { id, type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } }
+        d.clear()
+        d.setMode('select')
+        setDrawing(false)
+        const res = d.addFeatures([feature])
+        if (res[0] && !res[0].valid) {
+          console.warn('plot rejected by terra-draw', res[0].reason)
+          return false
+        }
+        d.selectFeature(id)
+        return true
+      }
 
       onReady?.({
         startDrawing: () => {
@@ -273,16 +302,13 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
           setPlot(null)
           setDrawing(false)
         },
+        replaceGeometry: (ring) => {
+          if (!putPolygon(ring)) return false
+          setPlot(ring) // keeps the edge settings (same corner count: by index)
+          return true
+        },
         loadPlot: (ring, edges) => {
-          d.clear()
-          d.setMode('select')
-          setDrawing(false)
-          const id = crypto.randomUUID()
-          const res = d.addFeatures([
-            { id, type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } },
-          ])
-          if (res[0] && !res[0].valid) console.warn('preset plot rejected by terra-draw', res[0].reason)
-          d.selectFeature(id)
+          if (!putPolygon(ring)) return
           newPlot(ring, edges)
           // Frame the plot: fit it with room for the building above it.
           const lngs = ring.map((p) => p[0])
@@ -308,11 +334,25 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
   const classes = useMemo(() => classifyBuildings(context, plot), [context, plot])
   // deck.gl compares updateTriggers shallowly, and a Set has no enumerable keys: use a string key.
   const classKey = useMemo(() => [...classes.onPlot].sort().join(',') + '|' + [...classes.cut].sort().join(','), [classes])
+  // Buildings to see through while drawing (all) or dragging (within 150 m of the plot), so corners stay visible.
+  const faded = useMemo(() => {
+    if (drawing) return 'all'
+    if (!dragging || !plot) return ''
+    const cx = plot.reduce((t, p) => t + p[0], 0) / plot.length
+    const cy = plot.reduce((t, p) => t + p[1], 0) / plot.length
+    const kx = 111_320 * Math.cos((cy * Math.PI) / 180)
+    const ids = context.filter((b) => {
+      const [w, s, e, n] = buildingBbox(b)
+      return Math.hypot(((w + e) / 2 - cx) * kx, ((s + n) / 2 - cy) * 110_574) < 150
+    })
+    return ids.map((b) => b.properties.id).join(',')
+  }, [drawing, dragging, plot, context])
+  const fadedSet = useMemo(() => new Set(faded === 'all' ? [] : faded.split(',')), [faded])
   const ghosts = useMemo(() => context.filter((b) => classes.onPlot.has(b.properties.id)), [context, classes])
   const setPlotBuildings = useStore((s) => s.setPlotBuildings)
   useEffect(() => {
     classesRef.current = classes
-    const pb: PlotBuildings = { onPlot: classes.onPlot.size, cut: classes.cut.size, cutEdges: classes.cutEdges }
+    const pb: PlotBuildings = { onPlot: classes.onPlot.size, cut: classes.cut.size, cutEdges: classes.cutEdges, cornersInBuilding: classes.cornersInBuilding.sort((a, b) => a - b) }
     setPlotBuildings(pb)
   }, [classes, setPlotBuildings])
 
@@ -377,9 +417,12 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
         pickable: true,
         getPolygon: (b) => (b.geometry.type === 'Polygon' ? b.geometry.coordinates : b.geometry.coordinates[0]) as [number, number][][],
         getElevation: (b) => (classes.onPlot.has(b.properties.id) ? 0 : b.properties.h),
-        getFillColor: (b) =>
-          classes.onPlot.has(b.properties.id) ? [0, 0, 0, 0] : classes.cut.has(b.properties.id) ? CUT_COLOR : [...HEIGHT_SOURCES[b.properties.s].color, 255],
-        updateTriggers: { getElevation: classKey, getFillColor: classKey },
+        getFillColor: (b) => {
+          if (classes.onPlot.has(b.properties.id)) return [0, 0, 0, 0]
+          const a = faded === 'all' || fadedSet.has(b.properties.id) ? 60 : 255
+          return classes.cut.has(b.properties.id) ? [...CUT_COLOR.slice(0, 3), Math.min(a, CUT_COLOR[3])] as [number, number, number, number] : [...HEIGHT_SOURCES[b.properties.s].color, a]
+        },
+        updateTriggers: { getElevation: classKey, getFillColor: [classKey, faded] },
         material: { ambient: 0.55, diffuse: 0.55, shininess: 12, specularColor: [40, 40, 40] },
       }),
       // Existing buildings on the plot: kept visible as ghosts (the new building replaces them).
@@ -478,6 +521,26 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
         }) as unknown as PathLayer<EdgeDatum>,
       )
     }
+    // Flagged corners: inside a neighbouring building or on a road.
+    const flagged = plot ? [...new Set([...roadIssuesState.cornersOnRoad, ...classes.cornersInBuilding])].filter((i) => i < plot.length).map((i) => plot[i]) : []
+    if (flagged.length) {
+      layers.push(
+        new ScatterplotLayer<LngLat>({
+          id: 'flagged-corners',
+          data: flagged,
+          getPosition: (d) => d,
+          radiusUnits: 'pixels',
+          getRadius: 11,
+          stroked: true,
+          filled: true,
+          getFillColor: [225, 29, 72, 50],
+          getLineColor: [225, 29, 72, 255],
+          lineWidthUnits: 'pixels',
+          getLineWidth: 2.5,
+          parameters: { depthCompare: 'always' },
+        }) as unknown as PathLayer<EdgeDatum>,
+      )
+    }
     if (designMesh) {
       layers.push(
         new SimpleMeshLayer({
@@ -494,7 +557,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       )
     }
     overlayRef.current?.setProps({ layers })
-  }, [context, classes, classKey, ghosts, designMesh, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
+  }, [context, classes, classKey, faded, fadedSet, ghosts, designMesh, roadIssuesState, plot, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
 
   return (
     <div className="relative h-full w-full">

@@ -9,6 +9,7 @@
  */
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson'
 import { cross, distToSegment, dot, len, makeFrame, signedArea, sub, type Pt } from '../geo/local'
+import { pointInRegion } from '../geo/clip'
 import type { EdgeSpec } from '../engine/site'
 import type { LngLat } from '../state/store'
 
@@ -146,14 +147,8 @@ function distPolyToPoly(a: Pt[], b: Pt[]): number {
   return d
 }
 
-function inside(p: Pt, ring: Pt[]): boolean {
-  let s = 0
-  for (let i = 0; i < ring.length; i++) {
-    const q = ring[(i + 1) % ring.length]
-    s += Math.sign(cross(sub(q, ring[i]), sub(p, ring[i])))
-  }
-  return Math.abs(s) === ring.length
-}
+/** Point in a (possibly concave) ring. */
+const inside = (p: Pt, ring: Pt[]) => pointInRegion(p, [{ outer: ring, holes: [] }])
 
 /** Nearest station to the plot (A10): platform edge where mapped; else the station node, approximate. */
 export function nearestStation(plot: LngLat[], transit: Transit[]): StationInfo | null {
@@ -191,4 +186,32 @@ export function nearestStation(plot: LngLat[], transit: Transit[]): StationInfo 
   // A platform is usually ≤ ~150 m from its station node. If a node is much nearer than every mapped platform,
   // that station's platform is not mapped: use the node, marked approximate.
   return node.distanceM < plat.distanceM - 150 ? node : plat
+}
+
+/** Corners that fall within a road's right-of-way, and public roads whose centreline runs through the plot. */
+export function roadIssues(plot: LngLat[], roads: Road[]): { cornersOnRoad: number[]; crossing: string[] } {
+  const frame = makeFrame(plot)
+  const ring = plot.map(frame.toLocal)
+  const lngs = plot.map((p) => p[0])
+  const lats = plot.map((p) => p[1])
+  const pad = 0.0005
+  const near = roads.filter((r) =>
+    r.geometry.coordinates.some(([x, y]) => x >= Math.min(...lngs) - pad && x <= Math.max(...lngs) + pad && y >= Math.min(...lats) - pad && y <= Math.max(...lats) + pad),
+  )
+  const cornersOnRoad = new Set<number>()
+  const crossing = new Set<string>()
+  for (const r of near) {
+    const pts = r.geometry.coordinates.map((c) => frame.toLocal([c[0], c[1]]))
+    const half = rowFor(r.properties) / 2
+    const name = r.properties.name ?? r.properties.name_th ?? `an unnamed ${r.properties.highway} road`
+    for (let i = 0; i + 1 < pts.length; i++) {
+      ring.forEach((c, k) => distToSegment(c, pts[i], pts[i + 1]) < half - 0.5 && cornersOnRoad.add(k))
+      // A centreline point well inside the plot (not just grazing an edge).
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const p: Pt = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t]
+        if (inside(p, ring) && Math.min(...ring.map((a, k) => distToSegment(p, a, ring[(k + 1) % ring.length]))) > 2) crossing.add(name)
+      }
+    }
+  }
+  return { cornersOnRoad: [...cornersOnRoad].sort((a, b) => a - b), crossing: [...crossing] }
 }

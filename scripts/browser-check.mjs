@@ -102,7 +102,13 @@ try {
       await evaluate(`window.__store.getState().setPlot(${process.env.PLOT_JSON}); 0`)
     } else {
       const pts = [[640, 420], [760, 400], [790, 520], [650, 540]]
-      for (const [x, y] of pts) await click(x, y)
+      for (const [k, [x, y]] of pts.entries()) {
+        await click(x, y)
+        if (k === 1) {
+          await sleep(400)
+          await shot('02a-drawing') // buildings should be faded while drawing
+        }
+      }
       await click(pts[0][0], pts[0][1]) // close on first point
     }
     await sleep(1500)
@@ -145,6 +151,7 @@ try {
     await evaluate(`(() => { const s = window.__store.getState(); const p = s.plot.map((q) => [...q]); const q = window.__map.unproject([960, 420]); p[2] = [q.lng, q.lat]; s.setPlot(p); return 0 })()`)
     await sleep(1500)
     await shot('05-cut')
+    console.log('site warnings:', await evaluate(`[...document.querySelectorAll('aside')[1].querySelectorAll('span')].map((e) => e.innerText).filter((t) => /Corner|cuts|runs through/.test(t)).join(' || ')`))
     const panel = await evaluate(`document.querySelectorAll('aside')[1]?.innerText.slice(0, 1500)`)
     console.log('--- results panel ---\n' + panel)
   }

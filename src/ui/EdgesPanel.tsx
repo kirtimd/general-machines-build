@@ -15,6 +15,8 @@ const DEFAULT_WIDTH: Record<EdgeKind, number> = { road: 12, private: 0, water: 8
 
 /** Edge letters A, B, C… in input order, as shown on the map. */
 export const edgeLetter = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : `E${i + 1}`)
+/** Corner i joins edge i − 1 and edge i: named after both, e.g. "D–A". */
+export const cornerName = (i: number, n: number) => `${edgeLetter((i - 1 + n) % n)}–${edgeLetter(i)}`
 
 export function EdgesPanel({ engine }: { engine: EngineResult | null }) {
   const edges = useStore((s) => s.edges)

@@ -16,8 +16,16 @@ export interface PlotBuildings {
   /** Buildings the plot boundary cuts through, and the edges that cut them. */
   cut: number
   cutEdges: number[]
+  /** Corners that land inside a neighbouring building. */
+  cornersInBuilding: number[]
 }
-export const NO_PLOT_BUILDINGS: PlotBuildings = { onPlot: 0, cut: 0, cutEdges: [] }
+export const NO_PLOT_BUILDINGS: PlotBuildings = { onPlot: 0, cut: 0, cutEdges: [], cornersInBuilding: [] }
+
+/** Checks of the drawn plot against OSM roads: corners on a road, roads running through the plot. */
+export interface RoadIssues {
+  cornersOnRoad: number[]
+  crossing: string[]
+}
 
 export interface AppState {
   /** Plot outline as an open ring (first vertex not repeated), WGS84. */
@@ -37,6 +45,8 @@ export interface AppState {
   newPlot: (plot: LngLat[], edges?: EdgeSpec[]) => void
   /** Apply detected road edges, only to edges still at the default and only if the plot is still that version. */
   applyDetectedRoads: (version: number, specs: (EdgeSpec | null)[]) => void
+  roadIssues: RoadIssues
+  setRoadIssues: (r: RoadIssues) => void
   station: StationInfo | null
   setStation: (s: StationInfo | null) => void
   plotBuildings: PlotBuildings
@@ -131,6 +141,8 @@ export const useStore = create<AppState>((set) => ({
       if (version !== s.plotVersion || !s.plot || specs.length !== s.edges.length) return {}
       return { edges: s.edges.map((e, i) => (specs[i] && e.kind === 'private' && !e.touched ? specs[i]! : e)) }
     }),
+  roadIssues: { cornersOnRoad: [], crossing: [] },
+  setRoadIssues: (roadIssues) => set({ roadIssues }),
   station: null,
   setStation: (station) => set({ station }),
   plotBuildings: NO_PLOT_BUILDINGS,
