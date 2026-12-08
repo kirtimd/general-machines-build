@@ -141,6 +141,8 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
   const roadIssuesState = useStore((s) => s.roadIssues)
   const station = useStore((s) => s.station)
   const [transit, setTransit] = useState<TransitFeature[]>([])
+  // The plot-to-station line and its label are drawn only once asked for (the bottom button), to keep the map quiet.
+  const [stationLine, setStationLine] = useState(false)
   /** Frame the plot and its nearest station together. */
   const showStation = () => {
     const m = mapRef.current
@@ -596,7 +598,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
         }) as unknown as PathLayer<EdgeDatum>,
       )
     }
-    if (station && plot) {
+    if (station && plot && stationLine) {
       // Label at the plot end of the line, growing toward the station (often off-screen at plot zoom).
       const west = station.to[0] < station.from[0]
       layers.push(
@@ -670,7 +672,7 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       )
     }
     overlayRef.current?.setProps({ layers })
-  }, [context, classes, classKey, faded, fadedSet, ghosts, designMesh, transit, station, roadIssuesState, plot, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
+  }, [context, classes, classKey, faded, fadedSet, ghosts, designMesh, transit, station, stationLine, roadIssuesState, plot, edgeData, selectedEdge, selectEdge, envelopeMesh, regime])
 
   return (
     <div className="relative h-full w-full">
@@ -680,11 +682,15 @@ export function MapView({ onReady, engine, design }: { onReady?: (h: MapHandle) 
       {station && plot && (
         <button
           data-show-station
-          onClick={showStation}
-          className="absolute right-3 bottom-10 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white shadow-md hover:bg-violet-700"
-          title="Frame the plot and its nearest station"
+          aria-pressed={stationLine}
+          onClick={() => {
+            if (!stationLine) showStation()
+            setStationLine(!stationLine)
+          }}
+          className={`absolute right-3 bottom-10 rounded-lg px-3 py-1.5 text-xs font-medium shadow-md ${stationLine ? 'border border-violet-600 bg-white text-violet-700 hover:bg-violet-50' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
+          title={stationLine ? 'Hide the line to the station' : 'Draw the line to the nearest station and frame both'}
         >
-          {station.name} station · {Math.round(station.distanceM)} m{station.approx ? ' (approx)' : ''} · show both
+          {station.name} station · {Math.round(station.distanceM)} m{station.approx ? ' (approx)' : ''} · {stationLine ? 'hide' : 'show'}
         </button>
       )}
     </div>
