@@ -14,6 +14,7 @@ import type { Regime } from './engine/envelope'
 import type { ZoneInfo } from './engine/checklist'
 import { Section, Segmented } from './ui/ui'
 import { makeFrame, selfCrossings } from './geo/local'
+import { Guide } from './ui/Guide'
 
 const TYPES: { id: BuildingType; label: string }[] = [
   { id: 'condo', label: 'Condo' },
@@ -206,6 +207,8 @@ function Outputs({ engine, zone }: { engine: EngineResult; zone: ZoneResult }) {
 
 export default function App() {
   const [map, setMap] = useState<MapHandle | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const closeGuide = useCallback(() => setGuideOpen(false), [])
   const onReady = useCallback((h: MapHandle) => setMap(h), [])
   const drawing = useStore((s) => s.drawing)
   const plot = useStore((s) => s.plot)
@@ -237,8 +240,20 @@ export default function App() {
           <h1 className="text-base font-semibold tracking-tight">Plot Envelope · Bangkok</h1>
           <p className="text-xs text-slate-500">What you can build on a plot in zone {SUPPORTED_ZONE}, under the Bangkok Comprehensive Plan 2013 (in force; 4th revision in draft)</p>
         </div>
-        {import.meta.env.DEV && engine && <span className="text-[11px] tabular-nums text-slate-400">engine {engine.ms.toFixed(1)} ms</span>}
+        <div className="flex items-center gap-3">
+          {import.meta.env.DEV && engine && <span className="text-[11px] tabular-nums text-slate-400">engine {engine.ms.toFixed(1)} ms</span>}
+          <button
+            data-guide
+            onClick={() => setGuideOpen(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-sm font-semibold text-slate-600 hover:border-blue-500 hover:text-blue-600"
+            title="How to use this tool"
+            aria-label="How to use this tool"
+          >
+            ?
+          </button>
+        </div>
       </header>
+      <Guide open={guideOpen} onClose={closeGuide} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <aside className="order-2 w-full shrink-0 space-y-6 border-b border-slate-200 bg-white p-5 lg:order-none lg:w-80 lg:overflow-y-auto lg:border-r lg:border-b-0">
           <Section title="Plot">

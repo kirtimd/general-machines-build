@@ -167,6 +167,12 @@ try {
       await evaluate(`document.querySelector('[data-show-station]')?.click(); 0`)
       await sleep(1800)
       await shot('07-station-framed')
+      await evaluate(`document.querySelector('[data-guide]')?.click(); 0`)
+      await sleep(600)
+      await shot('08-guide')
+      await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); 0`)
+      await sleep(300)
+      console.log('guide closed by Esc:', await evaluate(`!document.querySelector('[role=dialog]')`))
     }
     const tabs = await evaluate(`[...document.querySelectorAll('aside')[1].querySelectorAll('button')].map((b) => b.innerText.replace(/\\n/g, ' ')).join(' | ')`)
     const station = await evaluate(`JSON.stringify(window.__store?.getState().station)`)
