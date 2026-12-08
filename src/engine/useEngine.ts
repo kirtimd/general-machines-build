@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { makeFrame, selfCrossings } from '../geo/local'
 import { useStore } from '../state/store'
 import { computeBudget, type Budget } from './budget'
 import { computeEnvelope, type Envelope, type Regime } from './envelope'
@@ -37,6 +38,9 @@ export function useEngine(): EngineResult | null {
   const station = useStore((s) => s.station)
   return useMemo(() => {
     if (!plot || plot.length < 3 || edges.length !== plot.length) return null
+    // A self-intersecting outline has no meaningful area or setbacks: the site panel says so instead.
+    const frame = makeFrame(plot)
+    if (selfCrossings(plot.map(frame.toLocal)).length) return null
     try {
       return compute(plot, edges, buildingType, hotelAsResidential, station)
     } catch (e) {

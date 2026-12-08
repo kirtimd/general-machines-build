@@ -109,3 +109,24 @@ Each entry gives the options, the call, why, and what would change it. Same conv
   - **clipper-lib**, the long-established JS port of Clipper 6.4.2 (chosen): right on every failing case, ~15 µs per union, and its open-path offset delta is per side, as documented.
 - **Checked:** the phase 2 envelope tests (exact worked examples and fast path vs reference) pass unchanged on the new library. The two bugs are pinned in `tests/clip.test.ts`.
 - **Lesson:** D8 paid off at once. Both bugs would have shipped as silently wrong numbers if the checklist trusted the generator.
+
+## D11. npm audit: 6 "high" findings accepted, not fixed. **Decided** (2026-12-08)
+- **Finding:** all six come from one advisory: `image-size` ≤ 2.0.2 can loop forever on a crafted ICNS image. It reaches us through `@deck.gl/mesh-layers` → `@loaders.gl/gltf` → `@loaders.gl/textures` → `texture-compressor` (a Node CLI tool).
+- **Options:**
+  - **`npm audit fix --force`:** downgrades deck.gl to 8.9.36, two majors back. That loses the MapLibre interleaved mode (D1) and needs a rewrite of the map layers.
+  - **Override `image-size` to a patched version:** texture-compressor pins an old major; untested in a path we don't run.
+  - **Accept (chosen):** the app never loads a glTF, texture or ICNS image. SimpleMeshLayer gets meshes built in code from our own geometry, and no user file reaches loaders.gl. The vulnerable parser is never called in the browser.
+- **Revisit** when deck.gl ships a loaders.gl without texture-compressor.
+
+## D12. Break-it findings (phase 5, 2026-12-08)
+- **Property tests** (`tests/properties.test.ts`, fast-check): random star polygons and rotated rectangles (8 m to ~2 ha), road, water and neighbour edges, ROW 4–40 m, the three types and the station distance. They check:
+  - every design passes its own checklist;
+  - the floors add up to the GFA;
+  - every floor is inside `allowedAt(z1)`, the reference boolean;
+  - the engine never throws, including on random self-crossing rings. 150 runs per CI pass; 2,400 run by hand across 4 extra seeds.
+- **Found and fixed:**
+  - **No road edge:** designs were offered and then failed item 6. A building needs a road to face, so the designs now come back empty with that reason.
+  - **Waterway setback 5.99 m vs 6 m:** Clipper draws round setbacks as chords that sag up to 5 mm (twice, once for the envelope and once for the floor). The checklist tolerance went from 1 cm to 2 cm; vertices were never short.
+  - **Bow-tie outline:** showed "0 m²" and nothing else. It is now detected (`selfCrossings`), named by edge, and the engine skips it.
+  - **Outside ย.10:** said "Outside the Bangkok Comprehensive Plan area", which is false for, say, Lumphini. Only ย.10 is bundled, so it now says the plot is outside ย.10 and that other zones aren't supported.
+- **Held up:** a 3-corner sliver, 5 ha, a plot straddling the zone edge, a plot over a soi, 120 vertex moves at frame rate, and phone width (390 px). None threw. Script: `scripts/break-it.mjs`.

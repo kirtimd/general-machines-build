@@ -13,6 +13,7 @@ import type { EngineResult } from './engine/useEngine'
 import type { Regime } from './engine/envelope'
 import type { ZoneInfo } from './engine/checklist'
 import { Section, Segmented } from './ui/ui'
+import { makeFrame, selfCrossings } from './geo/local'
 
 const TYPES: { id: BuildingType; label: string }[] = [
   { id: 'condo', label: 'Condo' },
@@ -99,6 +100,7 @@ function ZonePanel() {
   const pb = useStore((s) => s.plotBuildings)
   const ri = useStore((s) => s.roadIssues)
   const { result, error } = useZone()
+  const crossings = useMemo(() => (plot ? selfCrossings(plot.map(makeFrame(plot).toLocal)) : []), [plot])
   if (!plot) return <p className="text-sm text-slate-500">Draw a plot on the map to see its zone and the rules that apply.</p>
   if (error) return <p className="text-sm text-rose-700">Could not load zone data: {error}</p>
   return (
@@ -111,9 +113,17 @@ function ZonePanel() {
         <dt className="text-slate-500">Zone</dt>
         <dd className="text-right font-medium">{result?.zone ?? (result ? '—' : '…')}</dd>
       </dl>
-      {result?.status === 'outside-plan' && <Badge tone="bad">Outside the Bangkok Comprehensive Plan area</Badge>}
+      {crossings.length > 0 && (
+        <Badge tone="bad">
+          The outline crosses itself (edge {crossings.map(([i, j]) => `${edgeLetter(i)} and ${edgeLetter(j)}`).join('; ')}). Drag a corner to untangle it; no
+          envelope or designs until then.
+        </Badge>
+      )}
+      {result?.status === 'outside-plan' && (
+        <Badge tone="bad">Outside zone {SUPPORTED_ZONE}. This tool covers {SUPPORTED_ZONE} (high-density residential) only; other zones aren't supported.</Badge>
+      )}
       {result?.status === 'crosses' && (
-        <Badge tone="bad">Plot crosses a zone boundary ({result.touching.join(', ')}). Redraw it inside one zone.</Badge>
+        <Badge tone="bad">The plot crosses the edge of {result.touching.join(', ')}: part of it is in another zone. Redraw it inside {SUPPORTED_ZONE}.</Badge>
       )}
       {result?.status === 'inside' && !result.supported && (
         <Badge tone="warn">Zone {result.zone} is not supported yet. This tool covers {SUPPORTED_ZONE} only.</Badge>

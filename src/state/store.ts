@@ -154,4 +154,4 @@ export const useStore = create<AppState>((set) => ({
 }))
 
 // Dev-only handle for scripts/browser-check.mjs.
-if (import.meta.env.DEV) (window as unknown as { __store: typeof useStore }).__store = useStore
+if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __store: typeof useStore }).__store = useStore

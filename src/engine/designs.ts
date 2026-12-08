@@ -422,8 +422,13 @@ function designC(x: DesignInputs): Design {
 }
 
 /** At least two designs: A, B, C; or A and A2 when the high-rise class is blocked (MR 33 cl. 2). */
+export const NO_ROAD_REASON = 'No road edge: a building needs a road to face (and the height plane is measured from it). Mark the edge(s) the plot faces a road on.'
+
 export function generateDesigns(x: DesignInputs): Design[] {
   const a = designA(x)
-  if (!x.envelopes.high.gate.ok) return [a, designA2(x, a)]
-  return [a, designB(x), designC(x)]
+  const ds = !x.envelopes.high.gate.ok ? [a, designA2(x, a)] : [a, designB(x), designC(x)]
+  // A plot with no road edge has no access and no height plane: offer the design ideas, but no massing.
+  if (!x.site.edges.some((e) => e.kind === 'road'))
+    return ds.map((d) => ({ ...d, floors: [], claims: claimsFor(x.site, [], d.regime), notes: [], reason: NO_ROAD_REASON }))
+  return ds
 }

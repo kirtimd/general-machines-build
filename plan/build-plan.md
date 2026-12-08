@@ -208,7 +208,7 @@ Each phase ends with a commit and a Vercel deploy, so the live link always works
 - Visibility while drawing (from user testing, if time permits): fade buildings within ~150 m of the plot while drawing or dragging, so the corner being placed stays visible.
 - **Done:** a client could use it unaided.
 
-### Phase 5: Break it
+### Phase 5: Break it (done 09:05; findings in decisions D11–D12)
 - fast-check property tests (§6): designs pass, Σ floors = GFA, floors ⊂ allowed(z), no throws.
 - Work through the break-it list by hand on the live URL, and fix what breaks.
 - **Done:** all green; nothing on the break-it list crashes or shows a wrong number.

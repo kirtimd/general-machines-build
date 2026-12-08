@@ -96,3 +96,19 @@ export function distToRoadEdge(p: Pt, a: Pt, b: Pt): number {
   const beyond = Math.max(0, -along, along - L)
   return Math.max(perp, beyond)
 }
+
+/** Pairs of non-adjacent edges (i, j) that cross or touch: a self-intersecting outline (e.g. a bow-tie). */
+export function selfCrossings(ring: Pt[]): [number, number][] {
+  const n = ring.length
+  const out: [number, number][] = []
+  const orient = (a: Pt, b: Pt, c: Pt) => cross(sub(b, a), sub(c, a))
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue // adjacent through the closing corner
+      const [a, b, c, d] = [ring[i], ring[(i + 1) % n], ring[j], ring[(j + 1) % n]]
+      const o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b)
+      if (o1 * o2 <= 0 && o3 * o4 <= 0 && !(o1 === 0 && o2 === 0)) out.push([i, j])
+    }
+  }
+  return out
+}

@@ -39,8 +39,12 @@ export interface ZoneInfo {
   boundaryDistanceM: number | null
 }
 
-/** Tolerances: Clipper rounds to the millimetre. */
-const TOL_M = 0.01
+/**
+ * Tolerances. Clipper rounds to the millimetre, and draws each round setback as chords that sag up to 5 mm
+ * inside the true arc (ARC_TOL); a floor is offset from the envelope again, so a side can sag ~1 cm in all.
+ * 2 cm is far inside survey precision (found by the property tests: 5.99 m vs 6 m at a canal-edge corner).
+ */
+const TOL_M = 0.02
 const TOL_M2 = 0.5
 
 const f0 = (n: number) => Math.round(n).toLocaleString('en-US')
